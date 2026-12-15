@@ -133,7 +133,7 @@ const csp = [
   'img-src * data: blob:',
   'media-src * data: blob:',
   'connect-src *',
-  'frame-src *',
+  "frame-src 'self' blob:",
   "font-src 'self' data:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",

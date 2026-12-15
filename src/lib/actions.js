@@ -507,8 +507,9 @@ export async function downloadEntries(entries) {
   }
   if (app.get().info && !app.get().info.zip) return toast(t('err.not_supported'), { type: 'error' });
   toast(t('busy.download'));
-  if (entries.length === 1) startDownload(c.fileUrl(pathOf(entries[0]), { action: 'download' }));
-  else startDownload(c.fileUrl(dir, { action: 'download', items: entries.map((e) => e.name) }));
+  // In a new tab: should the server answer with an error, the app stays as it is.
+  if (entries.length === 1) startDownload(c.fileUrl(pathOf(entries[0]), { action: 'download' }), '', true);
+  else startDownload(c.fileUrl(dir, { action: 'download', items: entries.map((e) => e.name) }), '', true);
 }
 
 export const showDetails = (entry) => openDialog('details', { entry });
@@ -535,8 +536,9 @@ setUploadHooks({
 export async function uploadItems(items, dir = app.get().route.dir, dirs = []) {
   const c = client();
   if (!c || (!items.length && !dirs.length)) return;
-  let conflict = 'replace';
   const { route, listing } = app.get();
+  // Dropped on another folder, whose contents are not on screen: never replace anything there, keep both.
+  let conflict = dir === route.dir ? 'replace' : 'rename';
   if (dir === route.dir && listing.status === 'ready') {
     const existing = new Set(listing.entries.map((e) => e.name));
     const clashes = [...new Set(items.map((item) => item.rel.split('/')[0]))].filter((name) => existing.has(name));

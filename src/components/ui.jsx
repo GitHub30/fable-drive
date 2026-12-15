@@ -34,6 +34,7 @@ export function Modal({ title, onClose, children, footer, size = 'md', inert = f
   }, []);
 
   const onKeyDown = (event) => {
+    if (event.isComposing || event.keyCode === 229) return;   // the key belongs to the input method
     if (event.key === 'Escape' && !event.defaultPrevented) {
       event.stopPropagation();
       onClose();

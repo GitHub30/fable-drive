@@ -74,6 +74,7 @@ export function createClient(proxy) {
         signal: controller.signal,
         cache: 'no-store',
         credentials: 'omit',
+        redirect: 'error',   // a redirect would carry the token to wherever it points
         referrerPolicy: 'no-referrer',
       });
     } catch (error) {

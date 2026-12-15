@@ -261,8 +261,8 @@ function ConfirmDialog({ id, inert, title, message, detail, confirm, danger }) {
   return (
     <Modal title={title} size="sm" inert={inert} onClose={() => closeDialog(id, false)}
       footer={<>
-        <button type="button" class="btn" onClick={() => closeDialog(id, false)}>{t('action.cancel')}</button>
-        <button type="button" class={`btn ${danger ? 'danger-solid' : 'primary'}`} data-autofocus onClick={() => closeDialog(id, true)}>{confirm}</button>
+        <button type="button" class="btn" data-autofocus={danger || undefined} onClick={() => closeDialog(id, false)}>{t('action.cancel')}</button>
+        <button type="button" class={`btn ${danger ? 'danger-solid' : 'primary'}`} data-autofocus={!danger || undefined} onClick={() => closeDialog(id, true)}>{confirm}</button>
       </>}>
       <p class="confirm-text">{message}</p>
       {detail && <p class="muted break">{detail}</p>}

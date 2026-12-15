@@ -73,7 +73,24 @@ function PdfView({ entry, path }) {
   const c = client();
   const ref = useRef(null);
   const native = typeof navigator !== 'undefined' && navigator.pdfViewerEnabled && !new URLSearchParams(location.search).has('pdfjs');
-  const [state, setState] = useState(native ? 'ready' : 'loading');
+  const [state, setState] = useState('loading');
+  const [frame, setFrame] = useState('');
+  // The built-in viewer gets the bytes as a PDF blob, never the server's address: whatever a (possibly hostile)
+  // proxy sends can then only ever be read as a PDF, not run as a page inside the app.
+  useEffect(() => {
+    if (!native) return undefined;
+    let gone = false;
+    let made = '';
+    setState('loading');
+    setFrame('');
+    c.read(path).then((response) => response.arrayBuffer()).then((buffer) => {
+      if (gone) return;
+      made = URL.createObjectURL(new Blob([buffer], { type: 'application/pdf' }));
+      setFrame(made);
+      setState('ready');
+    }).catch(() => !gone && setState('error'));
+    return () => { gone = true; if (made) URL.revokeObjectURL(made); };
+  }, [path]);
   useEffect(() => {
     if (native) return undefined;
     let cleanup = null;
@@ -85,7 +102,7 @@ function PdfView({ entry, path }) {
       .catch(() => !gone && setState('error'));
     return () => { gone = true; cleanup?.(); };
   }, [path]);
-  if (native) return <iframe class="viewer-frame" src={c.fileUrl(path)} title={entry.name} />;
+  if (native && frame) return <iframe class="viewer-frame" src={frame} title={entry.name} />;
   if (state === 'error') return <Problem title={t('viewer.cannotShow')} text={t('viewer.cannotShowText')} entry={entry} />;
   return (
     <div class="viewer-pdf" ref={ref} tabIndex={0} aria-label={entry.name}>
@@ -101,6 +118,7 @@ function TextView({ entry, path, onReady }) {
   const host = useRef(null);
   const editor = useRef(null);
   const etag = useRef('');
+  const format = useRef({ bom: false, eol: '\n' });   // written back as found: line endings and byte-order mark
   const [state, setState] = useState('loading');   // loading | ready | large | binary | error
   const [error, setError] = useState(null);
   const [info, setInfo] = useState({ readOnly: false, encoding: 'UTF-8', language: '' });
@@ -114,7 +132,8 @@ function TextView({ entry, path, onReady }) {
     const c = client();
     if (!editor.current || !dirtyRef.current || saving || !c) return;
     setSaving(true);
-    const body = new Blob([editor.current.getText()], { type: 'application/octet-stream' });
+    const text = editor.current.getText();
+    const body = new Blob([format.current.bom ? '\uFEFF' : '', format.current.eol === '\n' ? text : text.replace(/\n/g, format.current.eol)], { type: 'application/octet-stream' });
     try {
       let saved;
       try {
@@ -154,6 +173,7 @@ function TextView({ entry, path, onReady }) {
         if (!decoded) return setState('binary');
         etag.current = response.headers.get('ETag') || '';
         const readOnly = decoded.encoding !== 'UTF-8';
+        format.current = { bom: decoded.bom, eol: decoded.eol };
         setInfo({ readOnly, encoding: decoded.encoding, language: module.languageName(entry.name) });
         setState('ready');
         editor.current = module.createEditor({

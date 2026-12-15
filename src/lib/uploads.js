@@ -88,6 +88,7 @@ async function sendFile(job, control, onProgress = () => {}) {
   const size = file.size;
   let offset = -1;   // unknown: ask the server
   let failures = 0;
+  let stalls = 0;
   for (;;) {
     const proxy = proxyById(job.proxyId);
     if (!proxy) throw new ApiError('proxy_removed', 'The proxy was removed');
@@ -117,9 +118,13 @@ async function sendFile(job, control, onProgress = () => {}) {
       const code = json?.error?.code;
       if (status === 201 && json) return json;
       if (status === 202 && json) {
+        // A server that never gets further must not be fed for ever.
+        if (!(json.offset > offset) && ++stalls > 5) throw new ApiError('bad_response', 'The upload does not advance');
+        if (json.offset > offset) stalls = 0;
         offset = json.offset;
         failures = 0;
       } else if (status === 409 && code === 'offset_mismatch') {
+        if (++stalls > 5) throw new ApiError('bad_response', 'The upload does not advance');
         offset = json.error.offset;
       } else if (status === 413 || (status === 0 && sent > MIN_CHUNK && navigator.onLine !== false && await reachable(client))) {
         // The piece itself was refused. A web server in front of PHP (nginx's client_max_body_size, a CDN, a
@@ -144,9 +149,20 @@ async function sendFile(job, control, onProgress = () => {}) {
   }
 }
 
+/** Progress events arrive far more often than the screen needs them. */
+function throttled(report) {
+  let last = 0;
+  return (loaded) => {
+    const now = performance.now();
+    if (now - last < 200) return;
+    last = now;
+    report(loaded);
+  };
+}
+
 const transfer = (task, control) => sendFile(
   { proxyId: task.proxyId, path: task.path, file: task.file, conflict: task.conflict, uploadId: `${task.file.name}:${task.file.size}:${task.file.lastModified}` },
-  control, (loaded) => patch(task.id, { loaded }),
+  control, throttled((loaded) => patch(task.id, { loaded })),
 );
 
 /** Save `blob` as the file at `path` (the editor). `etag`, when given, must still match the stored file. */
@@ -227,7 +243,7 @@ export async function readDrop(dataTransfer) {
       files.push({ file: entry, rel: entry.name });
     } else if (entry.isFile) {
       const file = await new Promise((resolve) => entry.file(resolve, () => resolve(null)));
-      if (file) files.push({ file, rel: prefix + entry.name });
+      if (file) files.push({ file, rel: (prefix + entry.name).normalize('NFC') });
     } else if (entry.isDirectory) {
       const reader = entry.createReader();
       let count = 0;
@@ -245,4 +261,4 @@ export async function readDrop(dataTransfer) {
 }
 
 /** Files chosen with <input type="file"> (webkitRelativePath is set for folder uploads). */
-export const readInput = (input) => [...input.files].map((file) => ({ file, rel: file.webkitRelativePath || file.name }));
+export const readInput = (input) => [...input.files].map((file) => ({ file, rel: (file.webkitRelativePath || file.name).normalize('NFC') }));

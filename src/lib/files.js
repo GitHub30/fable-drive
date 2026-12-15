@@ -89,7 +89,10 @@ export function decodeText(buffer) {
   const bytes = new Uint8Array(buffer);
   if (bytes.subarray(0, 8192).includes(0)) return null;
   try {
-    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), encoding: 'UTF-8' };
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+    const eol = text.includes('\r\n') ? '\r\n' : text.includes('\r') && !text.includes('\n') ? '\r' : '\n';
+    return { text, encoding: 'UTF-8', bom, eol };
   } catch {
     for (const encoding of ['shift_jis', 'gbk', 'euc-kr', 'windows-1258']) {
       try {
@@ -137,6 +140,7 @@ export function downloadBlob(blob, name) {
 
 /** Entries as shown on screen: filtered by the quick filter, folders first, sorted. */
 export function visibleEntries(entries, { filter = '', sort, desc, lang }) {
-  const q = filter.trim().toLowerCase();
-  return sortEntries(q ? entries.filter((e) => e.name.toLowerCase().includes(q)) : entries, sort, desc, lang);
+  // Names from macOS arrive decomposed (か + ゛): compare in one normal form.
+  const q = filter.trim().toLowerCase().normalize('NFC');
+  return sortEntries(q ? entries.filter((e) => e.name.toLowerCase().normalize('NFC').includes(q)) : entries, sort, desc, lang);
 }

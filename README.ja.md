@@ -114,6 +114,8 @@ https://example.com/drive/index.php/photos/cat.jpg?expires=1767225600&signature=
 - Apache / LiteSpeed では、直接アドレス用の CORS ヘッダーをプロキシが `.htaccess` に自動で作成または追記します
   （1 回だけ、`<IfModule mod_headers.c>` 内）。nginx では同じ `Access-Control-Allow-*` ヘッダーを手動で設定してください
   （未設定でも再生とリンクは動作し、ダウンロードは新しいタブで開きます）。
+- プロキシの URL とトークンは、アプリのオリジンのブラウザストレージに保存されます。`github30.github.io` は同アカウントの
+  他のプロジェクトページと共有されるため、気になる場合は独自オリジンでアプリを配信してください。
 - HTTPS を使ってください。アプリは HTTPS で配信されるため、ブラウザは `http://` のサーバー（`localhost` を除く）への通信をブロックします。
 - `…/fable-drive/?proxy=<url>` 形式のリンクは、そのプロキシをアプリに追加します。2 つ目以降は確認ダイアログが出ます。
   知っているプロキシだけを追加してください。

@@ -123,6 +123,8 @@ What you should know:
 - On Apache and LiteSpeed the proxy adds CORS headers for those direct addresses to `.htaccess` (created or
   appended once, inside `<IfModule mod_headers.c>`). On nginx add the same `Access-Control-Allow-*` headers yourself;
   without them playback and links still work, and downloads open in a new tab.
+- Proxy addresses and tokens are kept in the browser's storage for the app's origin. `github30.github.io` is shared by
+  all project pages of that account; if that matters to you, host the app on an origin of your own (see Deployment).
 - Use HTTPS. The app is served over HTTPS, and browsers block requests from it to plain `http://` servers
   (except `localhost`).
 - A link of the form `…/fable-drive/?proxy=<url>` adds that proxy to the app. The app asks before adding a second one;
