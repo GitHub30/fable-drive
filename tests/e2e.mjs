@@ -1,5 +1,6 @@
 // End-to-end test: drives the built app (dist/) in headless Chromium against real PHP proxies.
 //   npm run build && node tests/e2e.mjs
+//   E2E_APP=https://github30.github.io/fable-drive/ node tests/e2e.mjs     (the deployed app, local proxies)
 // Needs php (with gd) and Playwright with Chromium; ffmpeg is optional (video test).
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -12,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.E2E_PORT || 8765);
-const APP = `http://localhost:${PORT}/fable-drive/`;
+const APP = (process.env.E2E_APP || `http://localhost:${PORT}/fable-drive/`).replace(/\/*$/, '/');
 const PROXY = `http://127.0.0.1:${PORT + 1}/index.php`;
 const LOCKED = `http://127.0.0.1:${PORT + 2}/app.php`;
 const TOKEN = 'e2e-Token_1';
@@ -98,7 +99,7 @@ makeDrive(join(work, 'locked'), 'app.php', TOKEN);
 const phpEnv = { ...process.env, PHP_CLI_SERVER_WORKERS: '4' };
 start('php', ['-S', `127.0.0.1:${PORT + 1}`, 'index.php'], { cwd: join(work, 'open'), env: phpEnv });
 start('php', ['-S', `127.0.0.1:${PORT + 2}`, 'app.php'], { cwd: join(work, 'locked'), env: phpEnv });
-start('node', [join(root, 'scripts/serve.mjs'), String(PORT)], { cwd: root });
+if (!process.env.E2E_APP) start('node', [join(root, 'scripts/serve.mjs'), String(PORT)], { cwd: root });
 await Promise.all([waitFor(APP), waitFor(PROXY + '?action=info'), waitFor(LOCKED + '?action=info')]);
 
 const dictionaries = {};

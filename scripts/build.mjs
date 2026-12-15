@@ -1,6 +1,6 @@
 // Builds the static app into dist/: bundles, pre-rendered pages per language, service worker, SEO files, the proxy download.
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, transform } from 'esbuild';
@@ -419,7 +419,8 @@ await writeFile(join(dist, '404.html'), `<!doctype html>
 
 // ── 6. Service worker ────────────────────────────────────────────────────────
 {
-  const icons = (await readdir(join(dist, 'icons'))).filter((name) => /^(icon|maskable|apple|favicon)/.test(name)).map((name) => 'icons/' + name);
+  // The large install icons are fetched by the browser when the app is installed; offline needs only the small ones.
+  const icons = ['icons/favicon-48.png', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
   const precache = [...pages.map((page) => page.dir), ...shell, ...LANGS.map(localeFile), 'manifest.webmanifest', 'favicon.svg', 'index.php', ...icons];
   const unique = [...new Set(precache)];
   const hash = createHash('sha256');
