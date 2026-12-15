@@ -353,9 +353,15 @@ CORS="$WORK/cors"; mkdir -p "$CORS"; sed "s/^const TOKEN = '';/const TOKEN = 's3
 serve "$CORS" "$((PORT + 3))" All
 C="http://127.0.0.1:$((PORT + 3))"
 check "info" "$(curl -s -H "$A" "$C/index.php?action=info")" '"auth":true'
-check ".htaccess is created" "$(cat "$CORS/.htaccess")" 'Header setifempty Access-Control-Allow-Origin *'
+check ".htaccess is created" "$(cat "$CORS/.htaccess")" 'Header set Access-Control-Allow-Origin *'
+check "the rules leave PHP scripts alone" "$(cat "$CORS/.htaccess")" '<FilesMatch "^(?!.*\.(?i:php)$)">'
 curl -s -o /dev/null -H "$A" "$C/index.php?action=info"
 [ "$(grep -c 'Allow-Origin' "$CORS/.htaccess")" = 1 ] && ok || bad ".htaccess rules were added twice"
+# The block of an earlier version doubled the headers where PHP runs as FastCGI: it is replaced, the rest is kept.
+printf '# mine\nOptions -Indexes\n# BEGIN Fable Drive CORS\n<IfModule mod_headers.c>\nHeader setifempty Access-Control-Allow-Origin *\n</IfModule>\n# END Fable Drive CORS\n# after\n' >"$CORS/.htaccess"
+curl -s -o /dev/null -H "$A" "$C/index.php?action=info"
+check "an old block is replaced" "$(cat "$CORS/.htaccess")" 'Header set Access-Control-Allow-Origin *'
+[ "$(grep -c -e 'setifempty' "$CORS/.htaccess")" = 0 ] && [ "$(grep -c -e '^# mine$' -e '^Options -Indexes$' -e '^# after$' "$CORS/.htaccess")" = 3 ] && [ "$(grep -c 'Allow-Origin' "$CORS/.htaccess")" = 1 ] && ok || bad "old block not replaced cleanly: $(cat "$CORS/.htaccess")"
 check "appended to an existing file" "$(curl -s -o /dev/null "$U?action=info"; cat "$PUB/.htaccess")" 'END Fable Drive CORS'
 curl -s -o /dev/null -H "$A" -T "$WORK/hello.txt" "$C/index.php/a.txt"
 if [ "${SERVER:-php}" = apache ]; then

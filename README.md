@@ -121,7 +121,9 @@ What you should know:
   the files on your web server, and anyone who has such a link can open it — that is what makes them fast and
   seekable. The token guards listing, uploading, changing and deleting.
 - On Apache and LiteSpeed the proxy adds CORS headers for those direct addresses to `.htaccess` (created or
-  appended once, inside `<IfModule mod_headers.c>`). On nginx add the same `Access-Control-Allow-*` headers yourself;
+  appended once, inside `<IfModule mod_headers.c>`, for everything except PHP scripts, which send their own). If you
+  add CORS headers in the server configuration yourself, leave `.php` out as well: the same header sent twice is
+  rejected by browsers. On nginx add the same `Access-Control-Allow-*` headers yourself;
   without them playback and links still work, and downloads open in a new tab.
 - Proxy addresses and tokens are kept in the browser's storage for the app's origin. `github30.github.io` is shared by
   all project pages of that account; if that matters to you, host the app on an origin of your own (see Deployment).

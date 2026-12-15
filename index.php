@@ -694,24 +694,33 @@ function unique(string $full): string
 /**
  * Files are linked to by their own address (https://example.com/drive/photo.jpg), which the web server answers
  * without PHP. On Apache and LiteSpeed this adds the CORS headers for those answers to .htaccess, once.
- * ("setifempty" leaves the headers of this script's own answers alone.)
+ * A block written by an earlier version is replaced.
  */
 function cors_htaccess(): void
 {
     $file = ROOT . '/.htaccess';
     $old = is_file($file) ? (string) @file_get_contents($file) : '';
-    if (strpos($old, 'Access-Control-Allow-Origin') !== false || is_link($file) || !is_writable(is_file($file) ? $file : ROOT)) {
+    // Not for PHP scripts: this proxy sends its own headers, and where PHP runs as FastCGI/CGI the web server
+    // would add a second copy, which browsers reject.
+    $rules = "# BEGIN Fable Drive CORS\n<IfModule mod_headers.c>\n<FilesMatch \"^(?!.*\\.(?i:php)$)\">\n"
+        . "Header set Access-Control-Allow-Origin *\n"
+        . "Header set Access-Control-Allow-Headers *\n"
+        . "Header set Access-Control-Allow-Methods *\n"
+        . "Header set Access-Control-Expose-Headers *\n"
+        . "Header set Access-Control-Max-Age 86400\n"
+        . "Header set Access-Control-Allow-Credentials true\n"
+        . "</FilesMatch>\n</IfModule>\n# END Fable Drive CORS\n";
+    if (is_link($file) || !is_writable(is_file($file) ? $file : ROOT)) {
         return;
     }
-    $rules = "# BEGIN Fable Drive CORS\n<IfModule mod_headers.c>\n"
-        . "Header setifempty Access-Control-Allow-Origin *\n"
-        . "Header setifempty Access-Control-Allow-Headers *\n"
-        . "Header setifempty Access-Control-Allow-Methods *\n"
-        . "Header setifempty Access-Control-Expose-Headers *\n"
-        . "Header setifempty Access-Control-Max-Age 86400\n"
-        . "Header setifempty Access-Control-Allow-Credentials true\n"
-        . "</IfModule>\n# END Fable Drive CORS\n";
-    @file_put_contents($file, ($old !== '' && substr($old, -1) !== "\n" ? "\n" : '') . $rules, FILE_APPEND | LOCK_EX);
+    $block = '/^# BEGIN Fable Drive CORS\R.*?^# END Fable Drive CORS\R?/ms';
+    if (preg_match($block, $old, $m)) {   // written by an earlier version: bring it up to date
+        if ($m[0] !== $rules) {
+            @file_put_contents($file, str_replace($m[0], $rules, $old), LOCK_EX);
+        }
+    } elseif (strpos($old, 'Access-Control-Allow-Origin') === false) {
+        @file_put_contents($file, ($old !== '' && substr($old, -1) !== "\n" ? "\n" : '') . $rules, FILE_APPEND | LOCK_EX);
+    }
 }
 
 /**
