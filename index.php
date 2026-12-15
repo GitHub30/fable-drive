@@ -1014,7 +1014,7 @@ function place(string $tmp, array $segs, string $conflict, bool $uploaded = fals
     return entry_of($segs);
 }
 
-/** curl -F "file=@a.jpg" -F "file=@b.jpg" "$URL/folder/" */
+/** curl -F "file[]=@a.jpg" -F "file[]=@b.jpg" "$URL/folder/"  (PHP keeps only the last of several fields called "file") */
 function form_upload(array $segs): void
 {
     $files = [];

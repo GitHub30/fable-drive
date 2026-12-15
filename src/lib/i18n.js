@@ -18,7 +18,7 @@ const loaders = {
 export const i18n = createStore({ lang: 'en', dict: {} });
 
 export function translate(dict, key, vars) {
-  const text = dict[key] ?? key;
+  const text = (vars?.n === 1 && dict[key + '#one']) || (dict[key] ?? key);
   return vars ? text.replace(/\{(\w+)\}/g, (_, name) => (vars[name] ?? '')) : text;
 }
 

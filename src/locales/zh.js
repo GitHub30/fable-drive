@@ -292,7 +292,7 @@ export default {
   'feature.edit.title': '编辑文本和代码',
   'feature.edit.text': '用内置编辑器打开文本文件，支持 100 多种语言的语法高亮，一个快捷键即可保存。',
   'feature.share.title': '一切皆有链接',
-  'feature.share.text': '每个文件和文件夹都有可复制的 URL。受保护的云盘会生成有时效的签名链接。',
+  'feature.share.text': '每个文件和文件夹都有可复制的 URL。文件链接就是文件本身的地址，由 Web 服务器直接提供。',
   'feature.secure.title': '安全至上的设计',
   'feature.secure.text': '可选的令牌认证、防止目录遍历，并禁止上传 .php、.htaccess 等脚本文件。',
   'feature.pwa.title': '可安装，支持离线',

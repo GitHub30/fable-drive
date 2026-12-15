@@ -252,6 +252,7 @@ export function syncRoute() {
     return;
   }
   const dirChanged = previous.dir !== route.dir;
+  for (const dialog of app.get().dialogs) closeDialog(dialog.id);   // a dialog belongs to the place it was opened in
   app.set({ route, menu: null, drawer: false, ...(dirChanged ? { selected: [], filter: '', search: null } : {}) });
   if (dirChanged) loadListing();
 }

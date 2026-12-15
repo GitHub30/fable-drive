@@ -78,7 +78,10 @@ test('sizes are readable', () => {
 });
 
 test('all languages have the same texts', async () => {
-  const en = (await import('../src/locales/en.js')).default;
+  const all = (await import('../src/locales/en.js')).default;
+  // "key#one" is the English singular of "key"; the other languages have no plural forms.
+  const en = Object.fromEntries(Object.entries(all).filter(([key]) => !key.endsWith('#one')));
+  for (const key of Object.keys(all)) if (key.endsWith('#one')) assert.ok(en[key.slice(0, -4)], `${key} has no plural`);
   const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort().join();
   for (const lang of ['ja', 'zh', 'ko', 'vi']) {
     const dict = (await import(`../src/locales/${lang}.js`)).default;

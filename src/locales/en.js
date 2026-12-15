@@ -48,6 +48,7 @@ export default {
 
   'search.placeholder': 'Search in this folder',
   'search.clear': 'Clear search',
+  'search.results#one': '{n} result for “{q}” in this folder and its subfolders',
   'search.results': '{n} results for “{q}” in this folder and its subfolders',
 
   'status.offline': 'Offline',
@@ -119,6 +120,7 @@ export default {
   'name.newFile': 'untitled.txt',
   'name.new': 'New name',
 
+  'count.items#one': '{n} item',
   'count.items': '{n} items',
   'count.selected': '{n} selected',
   'count.more': 'and {n} more',
@@ -175,7 +177,8 @@ export default {
   'conflict.keepBoth': 'Keep both',
   'conflict.replace': 'Replace',
 
-  'move.title': 'Move {n} item(s) to…',
+  'move.title': 'Move {n} items to…',
+  'move.title#one': 'Move {n} item to…',
   'move.here': 'Move here',
   'move.up': 'Parent folder',
   'move.noFolders': 'No folders here',
@@ -220,10 +223,13 @@ export default {
   'state.emptyHint': 'Drop files here, or use “New” to upload or create something.',
 
   'upload.title': 'Uploads',
-  'upload.active': 'Uploading {n} item(s) · {percent}%',
-  'upload.failed': '{n} upload(s) failed',
+  'upload.active': 'Uploading {n} items · {percent}%',
+  'upload.active#one': 'Uploading {n} item · {percent}%',
+  'upload.failed': '{n} uploads failed',
+  'upload.failed#one': '{n} upload failed',
   'upload.paused': 'Uploads paused',
-  'upload.done': '{n} upload(s) complete',
+  'upload.done': '{n} uploads complete',
+  'upload.done#one': '{n} upload complete',
   'upload.expand': 'Show uploads',
   'upload.collapse': 'Hide uploads',
   'upload.cancelAll': 'Cancel all uploads',
@@ -292,7 +298,7 @@ export default {
   'feature.edit.title': 'Edit text and code',
   'feature.edit.text': 'Open text files in a built-in editor with syntax highlighting for more than 100 languages, and save with a single shortcut.',
   'feature.share.title': 'A link for everything',
-  'feature.share.text': 'Every file and folder has a URL you can copy. Protected drives hand out signed links that expire.',
+  'feature.share.text': 'Every file and folder has a URL you can copy. A file link is the file’s own address, served straight by your web server.',
   'feature.secure.title': 'Safe by design',
   'feature.secure.text': 'Optional token authentication, protection against path traversal, and no way to upload scripts such as .php or .htaccess.',
   'feature.pwa.title': 'Installable, offline-ready',

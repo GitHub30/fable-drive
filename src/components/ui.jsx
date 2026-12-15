@@ -33,6 +33,22 @@ export function Modal({ title, onClose, children, footer, size = 'md', inert = f
     return () => previous?.focus?.({ preventScroll: true });
   }, []);
 
+  // The focused control may have been removed (a row swapped for a form): Escape must still reach the window.
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (inert) return undefined;
+    const onKey = (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || ref.current?.contains(event.target)) return;
+      if (event.target !== document.body && event.target !== document.documentElement) return;
+      event.preventDefault();
+      ref.current?.focus({ preventScroll: true });
+      close.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [inert]);
+
   const onKeyDown = (event) => {
     if (event.isComposing || event.keyCode === 229) return;   // the key belongs to the input method
     if (event.key === 'Escape' && !event.defaultPrevented) {

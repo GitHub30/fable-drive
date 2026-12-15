@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
-  client, closeViewer, copyLink, downloadEntries, errorText, loadListing, mayLeave, openDialog, openFile, setLeaveGuard, toast, toastError,
+  client, closeViewer, copyLink, downloadEntries, errorText, loadListing, mayLeave, openDialog, openFile, setLeaveGuard, toast, toastError, syncRoute,
 } from '../lib/actions.js';
 import { MAX_EDIT_SIZE, canPreview, decodeText, formatBytes, formatDate, kindOf, visibleEntries } from '../lib/files.js';
 import { useLang, useT } from '../lib/i18n.js';
-import { joinPath } from '../lib/paths.js';
+import { hashFor, joinPath } from '../lib/paths.js';
 import { app, settings } from '../lib/state.js';
 import { useStore } from '../lib/store.js';
 import { writeFile } from '../lib/uploads.js';
@@ -34,12 +34,12 @@ function ImageView({ entry, path }) {
   const [step, setStep] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  useEffect(() => { setStep(0); setZoom(false); setLoaded(false); }, [path]);
   if (step >= sources.length) return <Problem title={t('viewer.cannotShow')} text={t('viewer.cannotShowText')} entry={entry} />;
   return (
     <div class={`viewer-image ${zoom ? 'zoom' : ''}`}>
       {!loaded && <Spinner size={28} label={t('status.loading')} />}
       <img key={sources[step]} src={sources[zoom ? Math.max(1, step) : step]} alt={entry.name} class={loaded ? '' : 'pending'}
+        ref={(img) => img && img.complete && img.naturalWidth && !loaded && setLoaded(true)}
         onLoad={() => setLoaded(true)} onError={() => setStep(step + 1)}
         onClick={() => setZoom(!zoom)} title={t(zoom ? 'viewer.fit' : 'viewer.zoom')} />
     </div>
@@ -251,6 +251,13 @@ export function Viewer({ inert }) {
   const files = useMemo(() => visibleEntries(listing.entries, { filter, sort, desc, lang }).filter((e) => e.type !== 'dir'), [listing.entries, filter, sort, desc, lang]);
   const entry = listing.entries.find((e) => e.type !== 'dir' && e.name === route.file);
   useEffect(() => setAsText(false), [route.file]);
+  // "#/docs" names a folder without its closing slash: show the folder.
+  const folder = !entry && route.file && listing.entries.some((e) => e.type === 'dir' && e.name === route.file);
+  useEffect(() => {
+    if (!folder) return;
+    history.replaceState(null, '', hashFor(joinPath(dir, route.file)));
+    syncRoute();
+  }, [folder]);
 
   if (!route.file) return null;
   if (!entry) {
@@ -289,7 +296,7 @@ export function Viewer({ inert }) {
   }), entry.name);
 
   let body;
-  if (kind === 'image') body = <ImageView entry={entry} path={path} />;
+  if (kind === 'image') body = <ImageView key={path} entry={entry} path={path} />;
   else if (kind === 'video' || kind === 'audio') body = <MediaView entry={entry} path={path} kind={kind} />;
   else if (kind === 'pdf') body = <PdfView entry={entry} path={path} />;
   else if (kind === 'text') body = <TextView key={path} entry={entry} path={path} onReady={setTools} />;

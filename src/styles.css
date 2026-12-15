@@ -248,7 +248,7 @@ svg { flex: none; }
 .kind-slides { color: var(--k-slides); }
 
 /* ── Modals ──────────────────────────────────────────────────────────────── */
-.modal-layer { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--scrim); overflow: auto; animation: fade .15s; }
+.modal-layer { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: var(--scrim); overflow: auto; animation: fade .15s; }
 .modal-layer-bare { padding: 0; background: var(--bg); animation: none; }
 .modal { display: flex; flex-direction: column; width: 100%; min-width: 0; max-width: 100%; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); border-radius: 22px; background: var(--surface); box-shadow: 0 20px 60px var(--shadow); outline: none; animation: pop .16s; }
 .modal-sm { max-width: 420px; }
@@ -479,7 +479,7 @@ code { font-family: var(--mono); font-size: .92em; }
   .item-list .item-sub { display: block; }
   .crumb { font-size: 16px; padding: 6px 8px; }
   .modal-layer:not(.modal-layer-bare) { padding: 0; place-items: end center; }
-  .modal:not(.modal-full) { max-width: none; max-height: 92vh; max-height: 92dvh; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .modal:not(.modal-full) { max-width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); }
   .modal-head { padding-left: 18px; }
   .modal-body { padding: 8px 18px 18px; }
   .modal-foot { padding: 12px 18px 16px; }

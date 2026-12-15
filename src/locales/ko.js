@@ -292,7 +292,7 @@ export default {
   'feature.edit.title': '텍스트와 코드 편집',
   'feature.edit.text': '100개 이상의 언어에 대한 구문 강조를 지원하는 내장 편집기로 텍스트 파일을 열고 단축키 하나로 저장하세요.',
   'feature.share.title': '모든 것에 링크를',
-  'feature.share.text': '모든 파일과 폴더의 URL을 복사할 수 있습니다. 보호된 드라이브는 만료되는 서명된 링크를 발급합니다.',
+  'feature.share.text': '모든 파일과 폴더의 URL을 복사할 수 있습니다. 파일 링크는 파일 자체의 주소이며 웹 서버가 직접 제공합니다.',
   'feature.secure.title': '안전을 고려한 설계',
   'feature.secure.text': '선택적 토큰 인증, 디렉터리 탐색 공격 방어, 그리고 .php나 .htaccess 같은 스크립트는 업로드할 수 없습니다.',
   'feature.pwa.title': '설치 가능, 오프라인 지원',

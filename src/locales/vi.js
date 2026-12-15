@@ -292,7 +292,7 @@ export default {
   'feature.edit.title': 'Chỉnh sửa văn bản và mã',
   'feature.edit.text': 'Mở tệp văn bản trong trình soạn thảo tích hợp có tô sáng cú pháp cho hơn 100 ngôn ngữ và lưu bằng một phím tắt.',
   'feature.share.title': 'Mọi thứ đều có liên kết',
-  'feature.share.text': 'Mỗi tệp và thư mục đều có URL để sao chép. Ổ đĩa được bảo vệ sẽ cấp liên kết có chữ ký và có thời hạn.',
+  'feature.share.text': 'Mỗi tệp và thư mục đều có URL để sao chép. Liên kết tệp là địa chỉ của chính tệp, do máy chủ web phục vụ trực tiếp.',
   'feature.secure.title': 'An toàn ngay từ thiết kế',
   'feature.secure.text': 'Xác thực bằng mã token tùy chọn, chống tấn công duyệt thư mục và không thể tải lên các tệp script như .php hay .htaccess.',
   'feature.pwa.title': 'Cài đặt được, dùng ngoại tuyến',

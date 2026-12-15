@@ -294,6 +294,7 @@ await group('Folders, text files and the editor', async () => {
   await changed.waitFor();
   check('a conflicting change is detected', true);
   await changed.getByRole('button', { name: en['editor.overwrite'] }).click();
+  await page.getByText(en['editor.unsaved']).waitFor({ state: 'hidden' });   // the Save button is also disabled while saving
   await page.locator('.viewer-bar button:disabled', { hasText: en['action.save'] }).waitFor();   // saved: nothing left to save
   check('overwriting after the warning works', (await (await remote('/e2e/hello.js')).text()).endsWith('let more = true;'));
   await page.goBack();

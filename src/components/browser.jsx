@@ -118,7 +118,7 @@ function Item({ entry, dir, view, lang, selected, anySelected, compact, searchin
   if (view === 'list') {
     return (
       <li {...common}>
-        {check}
+        {check || <span />}
         <a class="item-link" href={href} onClick={onClick} draggable={false}>
           <span class="item-icon"><Thumb entry={entry} dir={dir} kind={kind} size={22} /></span>
           <span class="item-text">
@@ -276,6 +276,22 @@ export function Browser() {
       }
     }
   };
+
+  // Shortcuts also work before anything in the list has the focus.
+  const keys = useRef(null);
+  keys.current = onKeyDown;
+  useEffect(() => {
+    const onKey = (event) => {
+      const state = app.get();
+      if (event.target !== document.body || state.dialogs.length || state.route.file || state.menu) return;
+      if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const box = document.querySelector('input[type="search"]');
+        if (box) { event.preventDefault(); box.focus(); }
+      } else keys.current(event);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   const sortMenu = (event) => menuAt(event, [
     ...['name', 'mtime', 'size'].map((key) => ({ label: t('sort.' + key), checked: sort === key, onSelect: () => settings.set({ sort: key }) })),

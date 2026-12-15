@@ -292,7 +292,7 @@ export default {
   'feature.edit.title': 'テキストとコードを編集',
   'feature.edit.text': '100 以上の言語のシンタックスハイライトに対応した内蔵エディタでテキストファイルを開き、ショートカット 1 つで保存できます。',
   'feature.share.title': 'すべてにリンクを',
-  'feature.share.text': 'どのファイルやフォルダも URL をコピーできます。保護されたドライブでは、有効期限付きの署名付きリンクが発行されます。',
+  'feature.share.text': 'どのファイルやフォルダも URL をコピーできます。ファイルのリンクはファイルそのもののアドレスで、Web サーバーが直接配信します。',
   'feature.secure.title': '安全を前提とした設計',
   'feature.secure.text': '任意のトークン認証、ディレクトリトラバーサル対策に加え、.php や .htaccess などのスクリプトはアップロードできません。',
   'feature.pwa.title': 'インストール可能・オフライン対応',
