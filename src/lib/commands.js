@@ -20,6 +20,8 @@ export function commandsFor(tool, c, dir) {
     zip: api('docs', { action: 'zip' }),
     unzip: api('docs.zip', { action: 'unzip' }),
   };
+  // In the top folder a form goes to the proxy's address as it is.
+  const form = urls.list === c.proxy.url + '/' ? c.proxy.url : urls.list;
   const token = !!c.proxy.token;
   const rows = {
     curl: () => {
@@ -30,8 +32,8 @@ export function commandsFor(tool, c, dir) {
         // curl adds the file's name itself to an address that ends in a slash
         ['upload', `curl${auth} -T photo.jpg "${c.proxy.pathInfo ? urls.list : urls.upload}"`],
         // Forms are bound by PHP's upload_max_filesize and post_max_size; -T is not.
-        ['form', `curl${auth} -F "file=@photo.jpg" "${urls.list}"`],
-        ['formMany', `curl${auth} -F "file[]=@a.jpg" -F "file[]=@b.jpg" "${urls.list}"`],
+        ['form', `curl${auth} -F "file=@photo.jpg" "${form}"`],
+        ['formMany', `curl${auth} -F "file[]=@a.jpg" -F "file[]=@b.jpg" "${form}"`],
         ['download', `curl -O "${urls.download}"`],
         ['mkdir', `curl${auth} -X POST "${urls.mkdir}"`],
         ['rename', `curl${auth} -X POST "${urls.rename}"`],
@@ -62,7 +64,7 @@ export function commandsFor(tool, c, dir) {
         token && ['token', 'const headers = { Authorization: "Bearer <token>" }'],
         ['list', `await (await fetch("${urls.list}"${token ? ', { headers }' : ''})).json()`],
         ['upload', `await (await fetch("${urls.upload}", { method: "PUT", body: file${auth} })).json()`],
-        ['formMany', `const form = new FormData(); for (const file of files) form.append("file[]", file); await (await fetch("${urls.list}", { method: "POST", body: form${auth} })).json()`],
+        ['formMany', `const form = new FormData(); for (const file of files) form.append("file[]", file); await (await fetch("${form}", { method: "POST", body: form${auth} })).json()`],
         ['download', `await (await fetch("${urls.download}")).blob()`],
         ['mkdir', call('POST', urls.mkdir)],
         ['rename', call('POST', urls.rename)],
