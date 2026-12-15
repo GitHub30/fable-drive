@@ -10,7 +10,7 @@ import { HTML_LANG, LANGS, LANG_NAMES, useLang, useT } from '../lib/i18n.js';
 import { APP_NAME, REPO } from '../lib/site.js';
 import { app, proxies, settings } from '../lib/state.js';
 import { useStore } from '../lib/store.js';
-import { ChevronDown, CloudOff, ExternalLink, HardDrive, Lock, Logo, Menu, Monitor, Moon, Plus, Search, Settings, Sun, X } from './icons.jsx';
+import { ChevronDown, CloudOff, ExternalLink, HardDrive, Lock, Logo, Menu, Monitor, Moon, Plus, Search, Settings, Sun, Terminal, X } from './icons.jsx';
 import { newItems } from './menus.js';
 import { menuAt } from './ui.jsx';
 
@@ -130,6 +130,7 @@ export function Sidebar() {
           </ul>
           <button type="button" class="side-item subtle" onClick={() => openDialog('setup')}><Plus size={18} aria-hidden="true" /><span class="side-item-name">{t('proxy.add')}</span></button>
           <button type="button" class="side-item subtle" onClick={() => openDialog('proxies')}><Settings size={18} aria-hidden="true" /><span class="side-item-name">{t('proxy.manage')}</span></button>
+          <button type="button" class="side-item subtle" onClick={() => openDialog('commands')}><Terminal size={18} aria-hidden="true" /><span class="side-item-name">{t('commands.title')}</span></button>
         </nav>
         <span class="grow" />
         {info?.total ? (

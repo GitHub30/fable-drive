@@ -442,6 +442,29 @@ await group('Rename, link, details, zip, move, delete, search', async () => {
   await item(page, 'notes.md').waitFor();
 });
 
+await group('Commands dialog', async () => {
+  const { page } = main;
+  await page.goto(APP + '#/photos/');
+  await item(page, 'photo.jpg').waitFor();
+  await page.getByRole('button', { name: en['commands.title'] }).click();
+  const dialog = page.getByRole('dialog', { name: en['commands.title'] });
+  const first = () => dialog.getByLabel(en['api.list']).inputValue();
+  check('curl commands use the open folder', (await first()) === `curl "${PROXY}/photos/"`, await first());
+  for (const [tool, start] of [['wget', 'wget -qO- "'], ['fetch API', 'await (await fetch("'], ['PowerShell', 'Invoke-RestMethod -Uri "']]) {
+    await dialog.getByRole('button', { name: tool, exact: true }).click();
+    check(`${tool} commands are shown`, (await first()).startsWith(start + PROXY), await first());
+  }
+  await dialog.getByRole('button', { name: 'curl', exact: true }).click();
+  const made = await dialog.getByLabel(en['api.mkdir']).inputValue();
+  spawnSync('bash', ['-c', made.replace('/docs?', '/from-command?')]);
+  check('the mkdir command works as shown', (await remote('/photos/from-command/')).status === 200, made);
+  await dialog.locator('li', { hasText: en['api.download'] }).getByRole('button').click();
+  check('a command is copied', (await clipboard(page)) === `curl -O "${PROXY.replace('index.php', 'photos/photo.jpg')}"`, await clipboard(page));
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await remote('/photos/from-command', { method: 'DELETE' });
+});
+
 await group('Viewers: image, video, audio, PDF', async () => {
   const { page } = main;
   await page.goto(APP + '#/photos/');
@@ -451,6 +474,17 @@ await group('Viewers: image, video, audio, PDF', async () => {
   await item(page, 'photo.jpg').locator('.item-link').click();
   await page.waitForFunction(() => document.querySelector('.viewer-image img')?.naturalWidth > 0);
   check('images open in the app', page.url().endsWith('#/photos/photo.jpg'));
+  const shown = await page.locator('.viewer-image img').evaluate((img) => img.currentSrc);
+  check('the image comes from its own address, not through the proxy', shown.startsWith(PROXY.replace('index.php', 'photos/photo.jpg')), shown);
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1280, height: 320 });   // far lower than the picture
+  const fits = await page.evaluate(() => {
+    const img = document.querySelector('.viewer-image img').getBoundingClientRect();
+    const box = document.querySelector('.viewer-body').getBoundingClientRect();
+    return [img.height > 50 && img.bottom <= box.bottom + 1 && img.top >= box.top - 1 && img.right <= box.right + 1, Math.round(img.height), Math.round(box.height)];
+  });
+  check('the image is fitted to the screen', fits[0], fits.join(' '));
+  await page.setViewportSize(size);
   await page.keyboard.press('ArrowRight');
   await page.waitForFunction(() => location.hash.endsWith('small.png'));
   check('arrow keys go to the next file', true);

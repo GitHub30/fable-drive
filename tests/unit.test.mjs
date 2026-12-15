@@ -107,3 +107,23 @@ test('every text used by the app exists', async () => {
   }
   assert.deepEqual([...missing], []);
 });
+
+test('commands for curl, wget, fetch and PowerShell', async () => {
+  const { createClient } = await import('../src/lib/api.js');
+  const { TOOLS, commandsFor } = await import('../src/lib/commands.js');
+  const open = createClient({ id: 'a', url: 'https://example.com/drive/app.php', token: '', pathInfo: true });
+  const curl = Object.fromEntries(commandsFor('curl', open, '/my docs/'));
+  assert.equal(curl['api.list'], 'curl "https://example.com/drive/app.php/my%20docs/"');
+  assert.equal(curl['api.download'], 'curl -O "https://example.com/drive/my%20docs/photo.jpg"');
+  assert.equal(curl['api.rename'], 'curl -X POST "https://example.com/drive/app.php/my%20docs/a.txt?action=rename&to=b.txt"');
+  assert.equal(curl['api.token'], undefined);
+  const guarded = createClient({ id: 'b', url: 'https://example.com/index.php', token: 'secret-value', pathInfo: false });
+  for (const tool of TOOLS) {
+    const rows = commandsFor(tool, guarded, '/');
+    assert.equal(rows.length, 9, tool);
+    assert.equal(rows[0][0], 'api.token');
+    assert.ok(rows.every(([, command]) => !command.includes('secret-value')), `${tool}: the token is not written out`);
+    assert.ok(rows.slice(1).every(([key, command]) => key === 'api.download' || /TOKEN|headers/.test(command)), `${tool}: sends the token`);
+    assert.ok(rows[1][1].includes('https://example.com/index.php?path=/'), rows[1][1]);
+  }
+});

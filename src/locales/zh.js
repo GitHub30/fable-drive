@@ -308,6 +308,9 @@ export default {
   'how.step1': '下载代理 index.php，或在服务器上用一条命令获取。',
   'how.step3': '在浏览器中打开代理 URL，或把它粘贴到应用中。它会保存在此浏览器中，你可以添加任意数量的服务器。',
 
+  'commands.title': '用命令操作',
+  'commands.intro': '此云盘也可以通过 HTTP 请求操作。示例针对当前打开的文件夹，文件名仅为示例。',
+  'commands.tool': '工具',
   'api.list': '列出文件夹（JSON）',
   'api.upload': '上传文件（自动创建文件夹）',
   'api.download': '下载文件',

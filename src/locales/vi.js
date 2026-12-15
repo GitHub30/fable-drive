@@ -308,6 +308,9 @@ export default {
   'how.step1': 'Tải xuống index.php, tức proxy, hoặc lấy nó trên máy chủ bằng một lệnh.',
   'how.step3': 'Mở URL của proxy trong trình duyệt, hoặc dán vào ứng dụng. URL được ghi nhớ trong trình duyệt này và bạn có thể thêm bao nhiêu máy chủ tùy ý.',
 
+  'commands.title': 'Thao tác bằng dòng lệnh',
+  'commands.intro': 'Ổ đĩa này cũng nhận các yêu cầu HTTP thông thường. Ví dụ áp dụng cho thư mục đang mở; tên tệp chỉ là ví dụ.',
+  'commands.tool': 'Công cụ',
   'api.list': 'Liệt kê thư mục (JSON)',
   'api.upload': 'Tải tệp lên (tự tạo thư mục)',
   'api.download': 'Tải tệp xuống',

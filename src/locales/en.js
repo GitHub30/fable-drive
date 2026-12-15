@@ -314,6 +314,9 @@ export default {
   'how.step1': 'Download index.php, the proxy, or fetch it on your server with one command.',
   'how.step3': 'Open the proxy URL in your browser, or paste it into the app. It is remembered in this browser, and you can add as many servers as you like.',
 
+  'commands.title': 'Use it from the command line',
+  'commands.intro': 'This drive also answers plain HTTP requests. The examples work in the folder that is open; file names are placeholders.',
+  'commands.tool': 'Tool',
   'api.list': 'List a folder (JSON)',
   'api.upload': 'Upload a file (folders are created)',
   'api.download': 'Download a file',

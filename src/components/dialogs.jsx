@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import {
   client, closeDialog, connectProxy, errorText, linkFor, openDialog, pathOf, removeProxy, selectProxy, toast, toastError,
 } from '../lib/actions.js';
+import { TOOLS, TOOL_NAMES, commandsFor } from '../lib/commands.js';
 import { copyText, downloadBlob, formatBytes, formatDate, kindOf } from '../lib/files.js';
 import { useLang, useT } from '../lib/i18n.js';
 import { joinPath, parentOf, segmentsOf } from '../lib/paths.js';
@@ -373,7 +374,37 @@ function DetailsDialog({ id, inert, entry }) {
   );
 }
 
+/** How to do what the app does from a terminal or a script. */
+function CommandsDialog({ id, inert }) {
+  const t = useT();
+  const dir = useStore(app, (s) => s.route.dir);
+  const [tool, setTool] = useState('curl');
+  const c = client();
+  if (!c) return null;
+  const copy = async (text) => toast((await copyText(text)) ? t('setup.commandCopied') : t('err.clipboard'), { type: 'success' });
+  return (
+    <Modal title={t('commands.title')} size="lg" inert={inert} focus="self" onClose={() => closeDialog(id)}
+      footer={<button type="button" class="btn primary" onClick={() => closeDialog(id)}>{t('action.close')}</button>}>
+      <p class="setup-intro">{t('commands.intro')}</p>
+      <div class="tabs" role="group" aria-label={t('commands.tool')}>
+        {TOOLS.map((name) => (
+          <button key={name} type="button" class={`tab ${name === tool ? 'on' : ''}`} aria-pressed={name === tool} onClick={() => setTool(name)}>{TOOL_NAMES[name]}</button>
+        ))}
+      </div>
+      <ul class="commands">
+        {commandsFor(tool, c, dir).map(([key, command]) => (
+          <li key={key}>
+            <span class="field-label">{t(key)}</span>
+            <CopyField value={command} label={t(key)} copyLabel={t('setup.copyCommand')} onCopy={() => copy(command)} />
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}
+
 const TYPES = {
+  commands: CommandsDialog,
   setup: SetupDialog, proxies: ProxiesDialog, token: TokenDialog, prompt: PromptDialog, confirm: ConfirmDialog, conflict: ConflictDialog,
   move: MoveDialog, details: DetailsDialog,
 };

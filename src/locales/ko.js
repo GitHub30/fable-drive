@@ -308,6 +308,9 @@ export default {
   'how.step1': '프록시인 index.php를 다운로드하거나 서버에서 명령어 하나로 가져옵니다.',
   'how.step3': '브라우저에서 프록시 URL을 열거나 앱에 붙여 넣습니다. 이 브라우저에 저장되며 서버는 원하는 만큼 추가할 수 있습니다.',
 
+  'commands.title': '명령으로 조작',
+  'commands.intro': '이 드라이브는 HTTP 요청으로도 조작할 수 있습니다. 예시는 현재 열려 있는 폴더를 대상으로 합니다(파일 이름은 예시입니다).',
+  'commands.tool': '도구',
   'api.list': '폴더 목록(JSON)',
   'api.upload': '파일 업로드(폴더 자동 생성)',
   'api.download': '파일 다운로드',
