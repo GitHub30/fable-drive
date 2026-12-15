@@ -116,6 +116,8 @@ test('commands for curl, wget, fetch and PowerShell', async () => {
   assert.equal(curl['api.list'], 'curl "https://example.com/drive/app.php/my%20docs/"');
   assert.equal(curl['api.download'], 'curl -O "https://example.com/drive/my%20docs/photo.jpg"');
   assert.equal(curl['api.rename'], 'curl -X POST "https://example.com/drive/app.php/my%20docs/a.txt?action=rename&to=b.txt"');
+  assert.equal(curl['api.upload'], 'curl -T photo.jpg "https://example.com/drive/app.php/my%20docs/"');
+  assert.equal(Object.fromEntries(commandsFor('curl', open, '/'))['api.upload'], 'curl -T photo.jpg "https://example.com/drive/app.php/"');
   assert.equal(curl['api.token'], undefined);
   const guarded = createClient({ id: 'b', url: 'https://example.com/index.php', token: 'secret-value', pathInfo: false });
   for (const tool of TOOLS) {

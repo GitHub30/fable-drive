@@ -27,7 +27,8 @@ export function commandsFor(tool, c, dir) {
       return [
         token && ['token', "TOKEN='<token>'"],
         ['list', `curl${auth} "${urls.list}"`],
-        ['upload', `curl${auth} -T photo.jpg "${urls.upload}"`],
+        // curl adds the file's name itself to an address that ends in a slash
+        ['upload', `curl${auth} -T photo.jpg "${c.proxy.pathInfo ? urls.list : urls.upload}"`],
         ['download', `curl -O "${urls.download}"`],
         ['mkdir', `curl${auth} -X POST "${urls.mkdir}"`],
         ['rename', `curl${auth} -X POST "${urls.rename}"`],
