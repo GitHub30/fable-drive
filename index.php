@@ -101,6 +101,7 @@ if (!$authed) {
 // ── Routing ─────────────────────────────────────────────────────────────────
 switch ($action) {
     case 'info':
+        cors_htaccess();
         out([
             'name' => 'Fable Drive Proxy',
             'version' => VERSION,
@@ -688,6 +689,29 @@ function unique(string $full): string
         $full = substr($full, 0, $slash + 1) . $stem . " ($i)" . $ext;
     }
     return $full;
+}
+
+/**
+ * Files are linked to by their own address (https://example.com/drive/photo.jpg), which the web server answers
+ * without PHP. On Apache and LiteSpeed this adds the CORS headers for those answers to .htaccess, once.
+ * ("setifempty" leaves the headers of this script's own answers alone.)
+ */
+function cors_htaccess(): void
+{
+    $file = ROOT . '/.htaccess';
+    $old = is_file($file) ? (string) @file_get_contents($file) : '';
+    if (strpos($old, 'Access-Control-Allow-Origin') !== false || is_link($file) || !is_writable(is_file($file) ? $file : ROOT)) {
+        return;
+    }
+    $rules = "# BEGIN Fable Drive CORS\n<IfModule mod_headers.c>\n"
+        . "Header setifempty Access-Control-Allow-Origin *\n"
+        . "Header setifempty Access-Control-Allow-Headers *\n"
+        . "Header setifempty Access-Control-Allow-Methods *\n"
+        . "Header setifempty Access-Control-Expose-Headers *\n"
+        . "Header setifempty Access-Control-Max-Age 86400\n"
+        . "Header setifempty Access-Control-Allow-Credentials true\n"
+        . "</IfModule>\n# END Fable Drive CORS\n";
+    @file_put_contents($file, ($old !== '' && substr($old, -1) !== "\n" ? "\n" : '') . $rules, FILE_APPEND | LOCK_EX);
 }
 
 /**

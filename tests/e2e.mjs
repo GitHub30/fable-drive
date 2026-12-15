@@ -97,8 +97,8 @@ async function waitFor(url) {
 const hasVideo = makeDrive(join(work, 'open'), 'index.php', '');
 makeDrive(join(work, 'locked'), 'app.php', TOKEN);
 const phpEnv = { ...process.env, PHP_CLI_SERVER_WORKERS: '4' };
-start('php', ['-S', `127.0.0.1:${PORT + 1}`, 'index.php'], { cwd: join(work, 'open'), env: phpEnv });
-start('php', ['-S', `127.0.0.1:${PORT + 2}`, 'app.php'], { cwd: join(work, 'locked'), env: phpEnv });
+start('php', ['-S', `127.0.0.1:${PORT + 1}`], { cwd: join(work, 'open'), env: phpEnv });
+start('php', ['-S', `127.0.0.1:${PORT + 2}`], { cwd: join(work, 'locked'), env: phpEnv });
 if (!process.env.E2E_APP) start('node', [join(root, 'scripts/serve.mjs'), String(PORT)], { cwd: root });
 await Promise.all([waitFor(APP), waitFor(PROXY + '?action=info'), waitFor(LOCKED + '?action=info')]);
 
@@ -375,7 +375,7 @@ await group('Rename, link, details, zip, move, delete, search', async () => {
   await menuFor(page, 'renamed.txt', en['action.copyLink']);
   await page.getByText(en['done.link'], { exact: true }).waitFor();
   const link = await clipboard(page);
-  check('a file URL can be copied', link.startsWith(PROXY) && (await (await fetch(link)).text()) === 'small file', link);
+  check('a file URL can be copied (the file\'s own address, not through the proxy)', link === PROXY.replace('index.php', 'e2e/renamed.txt') && (await (await fetch(link)).text()) === 'small file', link);
   await menuFor(page, 'tree', en['action.copyLink']);
   await sleep(200);
   const folderLink = await clipboard(page);
@@ -488,9 +488,9 @@ await group('Token-protected proxy and switching proxies', async () => {
   await page.waitForFunction(() => [...document.querySelectorAll('.thumb-img')].length === 2 && [...document.querySelectorAll('.thumb-img')].every((img) => img.complete && img.naturalWidth > 0));
   check('thumbnails load through signed links', (await page.locator('.thumb-img').first().getAttribute('src')).includes('signature='));
   await menuFor(page, 'photo.jpg', en['action.copyLink']);
-  await page.getByText(en['done.linkSigned'], { exact: true }).waitFor();
+  await page.getByText(en['done.link'], { exact: true }).waitFor();
   const signed = await clipboard(page);
-  check('copied links are signed and work without the token', (await fetch(signed)).status === 200 && (await fetch(signed.replace(/signature=\w{6}/, 'signature=000000'))).status === 401
+  check('copied links are the file\'s own address', signed === LOCKED.replace('app.php', 'photos/photo.jpg') && (await fetch(signed)).status === 200
     && (await fetch(LOCKED + '/photos/photo.jpg')).status === 401, signed);
   check('the token is not part of the link', !signed.includes(TOKEN));
 

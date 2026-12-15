@@ -57,6 +57,9 @@ export function createClient(proxy) {
     return url(p, all);
   }
 
+  /** Address of the file itself on the web server, without the proxy in between: fast, and seekable everywhere. */
+  const directUrl = (path) => proxy.url.replace(/[^/]*$/, '') + encodePath(normPath(path));
+
   async function request(method, path, { params, body, headers, signal, dir, timeout = 30000, raw } = {}) {
     const controller = new AbortController();
     const timer = timeout ? setTimeout(() => controller.abort(), timeout) : 0;
@@ -107,6 +110,7 @@ export function createClient(proxy) {
     auth,
     url,
     fileUrl,
+    directUrl,
     request,
     info: (options) => request('GET', '/', { params: { action: 'info' }, ...options }),
     list: (path, options) => request('GET', path, { dir: true, ...options }),

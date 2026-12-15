@@ -454,25 +454,26 @@ export async function unzipEntry(entry) {
   if (done) refreshInfo();
 }
 
-/** Link to a file or folder. Files of a token-protected proxy get a signed link (valid for `days`). */
-export function linkFor(entry, days = 7) {
+/** Link to a file (its own address on the web server) or to a folder (the proxy, which opens the app). */
+export function linkFor(entry) {
   const c = client();
   if (!c) return '';
   const path = pathOf(entry);
-  if (entry.type === 'dir') return c.url(path, {}, true);
-  return c.fileUrl(path, { ttl: days * 86400 });
+  return entry.type === 'dir' ? c.url(path, {}, true) : c.directUrl(path);
 }
 
 export async function copyLink(entry) {
-  const signed = entry.type !== 'dir' && !!activeProxy()?.token;
   const ok = await copyText(linkFor(entry));
-  toast(ok ? t(signed ? 'done.linkSigned' : 'done.link') : t('err.clipboard'), { type: ok ? 'success' : 'error' });
+  toast(ok ? t('done.link') : t('err.clipboard'), { type: ok ? 'success' : 'error' });
 }
 
-function startDownload(url) {
+const DIRECT_SAVE_LIMIT = 64 * 1024 * 1024;
+
+function startDownload(url, name = '', tab = false) {
   const a = document.createElement('a');
   a.href = url;
-  a.download = '';
+  a.download = name;
+  if (tab) a.target = '_blank';
   a.rel = 'noopener';
   a.referrerPolicy = 'no-referrer';
   document.body.append(a);
@@ -485,14 +486,23 @@ export async function downloadEntries(entries) {
   if (!entries.length || !c) return;
   const dir = dirOf(entries[0]);
   if (entries.length === 1 && entries[0].type !== 'dir') {
-    const path = pathOf(entries[0]);
-    try {
-      // Make sure the link works before leaving it to the browser: an error page would replace the app.
-      await c.request('HEAD', path, { raw: true });
-      startDownload(c.fileUrl(path, { action: 'download' }));
-    } catch (error) {
-      toastError(error.code === 'bad_response' ? new ApiError('not_found') : error);
+    // Straight from the web server, not through PHP. Another origin cannot be told to "save" a file, so smaller
+    // files are fetched and saved from here; large ones open in a new tab, where the browser's own download and
+    // seeking (Range requests) work.
+    const url = c.directUrl(pathOf(entries[0]));
+    if (entries[0].size <= DIRECT_SAVE_LIMIT) {
+      try {
+        const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const blobUrl = URL.createObjectURL(await response.blob());
+        startDownload(blobUrl, entries[0].name);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        return;
+      } catch {
+        /* no CORS headers on the server's own files: let the browser open the address */
+      }
     }
+    startDownload(url, entries[0].name, true);
     return;
   }
   if (app.get().info && !app.get().info.zip) return toast(t('err.not_supported'), { type: 'error' });

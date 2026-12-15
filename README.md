@@ -38,7 +38,8 @@ The file may be renamed (`app.php`, `files.php`, …). There is no database, no 
 - Download, rename, move, delete, new file, new folder, compress to `.zip`, extract `.zip`, search
 - Thumbnails and previews for images and videos, made on upload (GD; ffmpeg for videos)
 - Images, PDFs, music and video open inside the app; text files open in an editor with syntax highlighting by extension
-- Copy the URL of any file or folder; token-protected drives give signed links that expire
+- Copy the URL of any file or folder. File links, downloads and playback use the file's own address
+  (`https://example.com/drive/photo.jpg`), served by the web server without PHP — fast, and seekable (Range requests)
 - Several proxies, saved in the browser, switchable at any time
 - Installable full-screen PWA, light and dark themes, works offline (the app itself and the folders you have opened)
 - Japanese, English, Chinese, Korean and Vietnamese, chosen from the browser's language
@@ -99,7 +100,7 @@ signature = HMAC-SHA256(token, "<path>\n<action>\n<expires>")       # hex
 https://example.com/drive/index.php/photos/cat.jpg?expires=1767225600&signature=…
 ```
 
-The app creates these when you copy a link from a protected drive.
+The app uses them for thumbnails and folder downloads of a protected drive.
 
 ## Security
 
@@ -116,21 +117,12 @@ What you should know:
 
 - **Without a token the drive is public**: CORS is open to every origin by design. That also holds on a private
   network — any web page you open can reach a token-less proxy on your LAN or on `localhost`. Set a token.
-- **The token protects the proxy, not the folder.** If your web server also serves the folder directly
-  (`https://example.com/drive/photo.jpg`), anyone who knows a file's address can fetch it. Either keep that in mind, or
-  switch direct access off:
-
-  ```apache
-  # Apache: a .htaccess next to index.php (use your file's name if you renamed it).
-  # Create it on the server itself; the proxy neither shows nor changes it.
-  RewriteEngine On
-  RewriteRule ^(?!index\.php(/|$)). - [F]
-  ```
-
-  With nginx, let only `index.php` through in that folder's `location` block and `return 403` for everything else
-  (nginx ignores `.htaccess` files).
-  Test it afterwards: a file's direct address must answer 403, and the app must still work.
-
+- **The token protects the proxy, not the files' own addresses.** Links copied in the app are direct addresses of
+  the files on your web server, and anyone who has such a link can open it — that is what makes them fast and
+  seekable. The token guards listing, uploading, changing and deleting.
+- On Apache and LiteSpeed the proxy adds CORS headers for those direct addresses to `.htaccess` (created or
+  appended once, inside `<IfModule mod_headers.c>`). On nginx add the same `Access-Control-Allow-*` headers yourself;
+  without them playback and links still work, and downloads open in a new tab.
 - Use HTTPS. The app is served over HTTPS, and browsers block requests from it to plain `http://` servers
   (except `localhost`).
 - A link of the form `…/fable-drive/?proxy=<url>` adds that proxy to the app. The app asks before adding a second one;

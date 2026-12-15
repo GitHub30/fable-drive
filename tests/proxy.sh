@@ -31,6 +31,7 @@ LoadModule authz_core_module $mods/mod_authz_core.so
 LoadModule dir_module $mods/mod_dir.so
 LoadModule mime_module $mods/mod_mime.so
 LoadModule rewrite_module $mods/mod_rewrite.so
+LoadModule headers_module $mods/mod_headers.so
 LoadModule php_module $(ls $mods/libphp*.so | head -1)
 TypesConfig /etc/mime.types
 ErrorLog "$WORK/server-$2.log"
@@ -142,7 +143,7 @@ check "rename to php" "$(code -X POST "$U/docs/b.txt?action=rename&to=b.php")" 4
 check "rename to htaccess" "$(code -X POST "$U/docs/b.txt?action=rename&to=/.htaccess")" 403
 check "domain-like name ok" "$(code -T "$WORK/hello.txt" "$U/backup-example.com.txt")" 201
 check "dotfile ok" "$(code -T "$WORK/hello.txt" "$U/.gitignore")" 201
-[ -f "$PUB/config.php" ] && [ "$(cat "$PUB/.htaccess")" = deny ] && ok || bad "protected files were modified"
+[ -f "$PUB/config.php" ] && [ "$(head -1 "$PUB/.htaccess")" = deny ] && ok || bad "protected files were modified"
 [ -z "$(find "$PUB" -iname '*.php*' ! -name index.php ! -name config.php)" ] && ok || bad "a php file was created: $(find "$PUB" -iname '*.php*')"
 
 echo "traversal"
@@ -345,6 +346,26 @@ check "signed zip" "$(code "$P/dir?action=download&$(sign /dir download 60)")" 2
 check "signed items" "$(code "$P/dir?action=download&items[]=a.txt&$(sign /dir download 60 a.txt)")" 200
 check "signed items tampered" "$(code "$P/?action=download&items[]=dir&$(sign / download 60 a.txt)")" 401
 check "signed php" "$(code "$P/app.php?$(sign /app.php '' 60)")" 403
+
+# ── CORS rules for the files' own addresses ──
+echo "cors .htaccess"
+CORS="$WORK/cors"; mkdir -p "$CORS"; sed "s/^const TOKEN = '';/const TOKEN = 's3cret-Token';/" "$SRC" >"$CORS/index.php"
+serve "$CORS" "$((PORT + 3))" All
+C="http://127.0.0.1:$((PORT + 3))"
+check "info" "$(curl -s -H "$A" "$C/index.php?action=info")" '"auth":true'
+check ".htaccess is created" "$(cat "$CORS/.htaccess")" 'Header setifempty Access-Control-Allow-Origin *'
+curl -s -o /dev/null -H "$A" "$C/index.php?action=info"
+[ "$(grep -c 'Allow-Origin' "$CORS/.htaccess")" = 1 ] && ok || bad ".htaccess rules were added twice"
+check "appended to an existing file" "$(curl -s -o /dev/null "$U?action=info"; cat "$PUB/.htaccess")" 'END Fable Drive CORS'
+curl -s -o /dev/null -H "$A" -T "$WORK/hello.txt" "$C/index.php/a.txt"
+if [ "${SERVER:-php}" = apache ]; then
+  H=$(curl -s -D - -o /dev/null -H 'Origin: https://app.example' "$C/a.txt")
+  check "direct file has CORS" "$H" 'Access-Control-Allow-Origin: *'
+  check "direct file range" "$(code -H 'Range: bytes=0-3' "$C/a.txt")" 206
+  P2=$(curl -s -D - -o /dev/null -X OPTIONS -H 'Origin: https://app.example' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization, content-range' "$C/index.php/a.txt")
+  check "the proxy keeps its own preflight answer" "$P2" 'Access-Control-Allow-Headers: authorization, content-range'
+  [ "$(printf '%s' "$P2" | grep -ci 'Access-Control-Allow-Origin')" = 1 ] && ok || bad "duplicate CORS headers: $P2"
+fi
 
 # ── Apache only: the folder itself is served too, unless the .htaccess from the README switches that off ──
 if [ "${SERVER:-php}" = apache ]; then

@@ -30,7 +30,7 @@ function Problem({ title, text, entry, children }) {
 function ImageView({ entry, path }) {
   const t = useT();
   const c = client();
-  const sources = useMemo(() => [c.fileUrl(path, { action: 'preview', params: { v: entry.mtime } }), c.fileUrl(path)], [path, entry.mtime]);
+  const sources = useMemo(() => [c.fileUrl(path, { action: 'preview', params: { v: entry.mtime } }), c.directUrl(path), c.fileUrl(path)], [path, entry.mtime]);
   const [step, setStep] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -39,7 +39,7 @@ function ImageView({ entry, path }) {
   return (
     <div class={`viewer-image ${zoom ? 'zoom' : ''}`}>
       {!loaded && <Spinner size={28} label={t('status.loading')} />}
-      <img key={sources[step]} src={sources[zoom ? 1 : step]} alt={entry.name} class={loaded ? '' : 'pending'}
+      <img key={sources[step]} src={sources[zoom ? Math.max(1, step) : step]} alt={entry.name} class={loaded ? '' : 'pending'}
         onLoad={() => setLoaded(true)} onError={() => setStep(step + 1)}
         onClick={() => setZoom(!zoom)} title={t(zoom ? 'viewer.fit' : 'viewer.zoom')} />
     </div>
@@ -49,10 +49,12 @@ function ImageView({ entry, path }) {
 function MediaView({ entry, path, kind }) {
   const t = useT();
   const c = client();
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [path]);
-  if (failed) return <Problem title={t('viewer.cannotPlay')} text={t('viewer.cannotPlayText')} entry={entry} />;
-  const src = c.fileUrl(path);
+  // First the file's own address (the web server handles seeking), then the proxy.
+  const [tries, setTries] = useState(0);
+  const setFailed = () => setTries((n) => n + 1);
+  useEffect(() => setTries(0), [path]);
+  if (tries > 1) return <Problem title={t('viewer.cannotPlay')} text={t('viewer.cannotPlayText')} entry={entry} />;
+  const src = tries ? c.fileUrl(path) : c.directUrl(path);
   if (kind === 'audio') {
     return (
       <div class="viewer-audio">
