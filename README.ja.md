@@ -70,6 +70,7 @@ curl -H "Authorization: Bearer $TOKEN" "$URL/"      # トークンあり
 - 同名がある場合は `?conflict=replace`（既定）/ `rename`（両方残す）/ `fail` を選べます。
 - `If-Match: "<etag>"` を付けると、変更されていた場合に `412` を返します。
 - `Range` リクエストに対応しているので、音楽や動画をシークできます。
+- `?action=unzip&to=/folder` で既存フォルダーへ解凍する場合、既にあるファイルは残します（`&conflict=replace` / `fail` で変更可）。
 - 古い Windows で作った ZIP は `?action=unzip&encoding=CP932` で文字化けせずに解凍できます。
 
 ### 再開可能アップロード
@@ -105,10 +106,11 @@ https://example.com/drive/index.php/photos/cat.jpg?expires=1767225600&signature=
 
 知っておくべきこと:
 
-- **トークンなしのドライブは公開状態です。** CORS は仕様どおり全オリジンに開いています。
+- **トークンなしのドライブは公開状態です。** CORS は仕様どおり全オリジンに開いています。プライベートネットワーク内でも同じで、
+  あなたが開いた任意の Web ページから、LAN 内や `localhost` のトークンなしプロキシに到達できます。トークンを設定してください。
 - **トークンが守るのはプロキシであり、フォルダーそのものではありません。** Web サーバーがそのフォルダーを直接配信している場合
   （`https://example.com/drive/photo.jpg`）、ファイルのアドレスを知っている人は取得できます。気になる場合は直接アクセスを止めてください
-  （Apache の `.htaccess` 例は [README.md](README.md#security) を参照）。
+  （Apache の `.htaccess` 例は [README.md](README.md#security) を参照。nginx は `.htaccess` を無視するため、`location` で `index.php` 以外を 403 にします）。
 - HTTPS を使ってください。アプリは HTTPS で配信されるため、ブラウザは `http://` のサーバー（`localhost` を除く）への通信をブロックします。
 - `…/fable-drive/?proxy=<url>` 形式のリンクは、そのプロキシをアプリに追加します。2 つ目以降は確認ダイアログが出ます。
   知っているプロキシだけを追加してください。

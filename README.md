@@ -76,6 +76,7 @@ curl -H "Authorization: Bearer $TOKEN" "$URL/"      # with a token
 | Safe overwrite | Send `If-Match: "<etag>"`; a changed file answers `412` |
 | Ranges | `Range` requests are supported, so audio and video can seek |
 | Several items | `delete`, `move` and `zip` accept `items[]=name` for entries of the addressed folder |
+| Extracting | `?action=unzip` makes a new folder; `&to=/folder` extracts into one and keeps files that are already there (`&conflict=replace` or `fail` to change that) |
 | Zip encodings | `?action=unzip&encoding=CP932` for archives made by older Windows versions |
 
 ### Resumable upload
@@ -113,7 +114,8 @@ What the proxy does:
 
 What you should know:
 
-- **Without a token the drive is public**: CORS is open to every origin by design.
+- **Without a token the drive is public**: CORS is open to every origin by design. That also holds on a private
+  network — any web page you open can reach a token-less proxy on your LAN or on `localhost`. Set a token.
 - **The token protects the proxy, not the folder.** If your web server also serves the folder directly
   (`https://example.com/drive/photo.jpg`), anyone who knows a file's address can fetch it. Either keep that in mind, or
   switch direct access off:
@@ -125,7 +127,8 @@ What you should know:
   RewriteRule ^(?!index\.php(/|$)). - [F]
   ```
 
-  With nginx, let only `index.php` through in that folder's `location` block and `return 403` for everything else.
+  With nginx, let only `index.php` through in that folder's `location` block and `return 403` for everything else
+  (nginx ignores `.htaccess` files).
   Test it afterwards: a file's direct address must answer 403, and the app must still work.
 
 - Use HTTPS. The app is served over HTTPS, and browsers block requests from it to plain `http://` servers
