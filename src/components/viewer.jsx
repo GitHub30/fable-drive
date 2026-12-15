@@ -7,6 +7,7 @@ import { useLang, useT } from '../lib/i18n.js';
 import { joinPath } from '../lib/paths.js';
 import { app, settings } from '../lib/state.js';
 import { useStore } from '../lib/store.js';
+import { writeFile } from '../lib/uploads.js';
 import { ArrowLeft, ChevronLeft, ChevronRight, CircleAlert, Download, EllipsisVertical, KindIcon, Link, Save, WrapText } from './icons.jsx';
 import { entryItems } from './menus.js';
 import { Modal, Spinner, menuAt } from './ui.jsx';
@@ -115,12 +116,12 @@ function TextView({ entry, path, onReady }) {
     try {
       let saved;
       try {
-        saved = await c.write(path, body, etag.current);
+        saved = await writeFile(c.proxy.id, path, body, etag.current);
       } catch (err) {
         if (err.code !== 'precondition_failed') throw err;
         const overwrite = await openDialog('confirm', { title: t('editor.changedTitle'), message: t('editor.changedText'), confirm: t('editor.overwrite'), danger: true });
         if (!overwrite) return;
-        saved = await c.write(path, body, '');
+        saved = await writeFile(c.proxy.id, path, body);
       }
       etag.current = etagOf(saved);
       setDirty(false);

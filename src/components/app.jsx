@@ -1,5 +1,5 @@
 import { useEffect } from 'preact/hooks';
-import { closeMenu, openDialog, toast, uploadItems } from '../lib/actions.js';
+import { closeMenuOnScroll, openDialog, toast, uploadItems } from '../lib/actions.js';
 import { useT } from '../lib/i18n.js';
 import { app, proxies, settings } from '../lib/state.js';
 import { useStore } from '../lib/store.js';
@@ -77,7 +77,7 @@ export function App() {
 
   return (
     <>
-      <div class={`shell ${drive ? 'shell-drive' : 'shell-landing'}`} inert={modal || viewing} onScrollCapture={closeMenu}>
+      <div class={`shell ${drive ? 'shell-drive' : 'shell-landing'}`} inert={modal || viewing} onScrollCapture={closeMenuOnScroll}>
         <a class="skip-link" href="#main">{t('nav.skip')}</a>
         <TopBar drive={drive} />
         {drive ? (

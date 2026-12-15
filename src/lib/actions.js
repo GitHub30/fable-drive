@@ -45,8 +45,14 @@ export function closeDialog(id, result) {
   dialog.resolve(result);
 }
 
-export const openMenu = (menu) => app.set({ menu });
+let menuOpenedAt = 0;
+export const openMenu = (menu) => {
+  menuOpenedAt = performance.now();
+  app.set({ menu });
+};
 export const closeMenu = () => app.get().menu && app.set({ menu: null });
+/** Scrolling the page closes the menu, except for the scroll that brought the pressed button into view. */
+export const closeMenuOnScroll = () => performance.now() - menuOpenedAt > 300 && closeMenu();
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 

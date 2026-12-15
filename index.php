@@ -32,6 +32,7 @@ const VERSION = '1.0.0';
 const DATA_DIR = '.fable-drive';   // thumbnails and unfinished uploads live here
 const THUMB_SIZE = 320;
 const PREVIEW_SIZE = 1600;
+const MAX_PIXELS = 50000000;       // larger images get no thumbnail: decoding them needs 4 bytes per pixel
 
 // Names that are never listed, read, written, renamed or deleted (each dot-separated
 // part of a name is checked, so "a.php.jpg" is refused as well).
@@ -446,7 +447,8 @@ function send_file(string $full, string $name, bool $download, string $cache = '
     header('ETag: ' . $etag);
     header('Last-Modified: ' . gmdate('D, d M Y H:i:s', (int) filemtime($full)) . ' GMT');
     header('Cache-Control: ' . $cache);
-    if ($type !== 'application/pdf') {   // scripts inside SVG and friends never run
+    // Scripts inside SVG and friends never run. PDFs are the exception: browsers do not show them in a sandbox.
+    if ($type !== 'application/pdf') {
         header("Content-Security-Policy: sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'");
     }
     if (trim($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $etag) {
@@ -688,14 +690,26 @@ function unique(string $full): string
     return $full;
 }
 
+/**
+ * Where thumbnails and unfinished uploads are kept. With a token the folder's name is derived from it and
+ * cannot be guessed: a web server that also serves this directory itself (nginx ignores the .htaccess
+ * below) then does not hand out thumbnails of protected files.
+ */
+function data_root(): string
+{
+    return ROOT . '/' . DATA_DIR . '/' . (TOKEN === '' ? 'public' : substr(hash_hmac('sha256', 'fable-drive data', TOKEN), 0, 24));
+}
+
 function data_dir(string $sub = ''): string
 {
-    $dir = ROOT . '/' . DATA_DIR;
+    $top = ROOT . '/' . DATA_DIR;
+    $dir = data_root();
     if (!is_dir($dir)) {
-        if (!@mkdir($dir) && !is_dir($dir)) {
+        if (!@mkdir($dir, 0777, true) && !is_dir($dir)) {
             fail(500, 'write_failed', 'The directory is not writable by PHP');
         }
-        @file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n");
+        @file_put_contents($top . '/.htaccess', "Require all denied\nDeny from all\n");
+        @file_put_contents($top . '/index.html', '');
         @file_put_contents($dir . '/index.html', '');
     }
     if ($sub !== '' && !is_dir($dir . '/' . $sub)) {
@@ -1019,10 +1033,17 @@ function form_upload(array $segs): void
 /** Forget unfinished uploads and temporary files after two days. */
 function sweep(): void
 {
-    $dir = ROOT . '/' . DATA_DIR . '/uploads';
+    $dir = data_root() . '/uploads';
     foreach (children($dir) as $name) {
         if (@filemtime("$dir/$name") < time() - 172800) {
             @unlink("$dir/$name");
+        }
+    }
+    // Data that belongs to a token which is no longer in use.
+    $top = ROOT . '/' . DATA_DIR;
+    foreach (children($top) as $name) {
+        if ("$top/$name" !== data_root() && is_dir("$top/$name") && !is_link("$top/$name")) {
+            remove("$top/$name");
         }
     }
 }
@@ -1065,7 +1086,7 @@ function move(array $from, array $to): void
     if (!@rename($src, $dst)) {
         fail(500, 'write_failed', 'Could not move the item (check permissions)');
     }
-    $thumbs = ROOT . '/' . DATA_DIR . '/thumbs/';
+    $thumbs = data_root() . '/thumbs/';
     drop_thumbs($to);
     @mkdir(dirname($thumbs . implode('/', $to)), 0777, true);
     foreach (is_dir($dst) ? [''] : ['.t.' . thumb_ext(), '.p.' . thumb_ext(), '.fail'] as $suffix) {
@@ -1183,6 +1204,8 @@ function unzip(array $segs): void
         $full = unique(creatable(array_merge($parent, [$stem])));
         $dst = array_merge($parent, [substr($full, strrpos($full, '/') + 1)]);
     }
+    // Into an existing folder ("to"): files that are already there are kept unless conflict=replace is given.
+    $conflict = param('conflict') === '' ? 'rename' : conflict_mode();
     $budget = space('disk_free_space');
     $budget = $budget === null ? PHP_INT_MAX : $budget * 0.95;
     $done = 0;
@@ -1221,9 +1244,13 @@ function unzip(array $segs): void
         }
         $in = method_exists($zip, 'getStreamIndex') ? $zip->getStreamIndex($i) : $zip->getStream((string) $zip->getNameIndex($i));
         $full = fs($target);
-        if (!$in || is_dir($full) || is_link($full)) {
+        if (!$in || is_dir($full) || is_link($full) || ($conflict === 'fail' && file_exists($full))) {
             $skipped[] = $names[$i];
             continue;
+        }
+        if ($conflict === 'rename' && file_exists($full)) {
+            $full = unique($full);
+            $target[count($target) - 1] = substr($full, strrpos($full, '/') + 1);
         }
         make_dir(array_slice($target, 0, -1));
         $tmp = temp_file();
@@ -1296,7 +1323,7 @@ function thumb_ext(): string
 
 function thumb_file(array $segs, string $kind): string
 {
-    return ROOT . '/' . DATA_DIR . '/thumbs/' . implode('/', $segs) . '.' . $kind . ($kind === 'fail' ? '' : '.' . thumb_ext());
+    return data_root() . '/thumbs/' . implode('/', $segs) . '.' . $kind . ($kind === 'fail' ? '' : '.' . thumb_ext());
 }
 
 function thumb_ready(array $segs, int $mtime, string $kind = 't'): bool
@@ -1332,7 +1359,7 @@ function drop_thumbs(array $segs): void
     foreach (['t', 'p', 'fail'] as $kind) {
         @unlink(thumb_file($segs, $kind));
     }
-    $dir = ROOT . '/' . DATA_DIR . '/thumbs/' . implode('/', $segs);
+    $dir = data_root() . '/thumbs/' . implode('/', $segs);
     if (is_dir($dir) && !is_link($dir)) {
         remove($dir);
     }
@@ -1388,14 +1415,14 @@ function gd_load(string $file)
         $loaders[IMAGETYPE_AVIF] = 'avif';
     }
     $loader = $info ? 'imagecreatefrom' . ($loaders[$info[2]] ?? 'nothing') : '';
-    if (!$info || !function_exists($loader) || $info[0] < 1 || $info[1] < 1 || $info[0] * $info[1] > 80000000) {
+    if (!$info || !function_exists($loader) || $info[0] < 1 || $info[1] < 1 || $info[0] * $info[1] > MAX_PIXELS) {
         return null;
     }
-    $need = $info[0] * $info[1] * 6 + 32 * 1048576;   // decoded pixels plus working copies
+    $target = $info[0] * $info[1] * 6 + 32 * 1048576 + memory_get_usage();   // decoded pixels plus working copies
     $limit = ini_bytes('memory_limit');
-    if ($limit > 0 && $limit < $need + memory_get_usage()) {
-        @ini_set('memory_limit', (string) ($need + memory_get_usage()));
-        if (ini_bytes('memory_limit') < $need + memory_get_usage()) {
+    if ($limit > 0 && $limit < $target) {
+        @ini_set('memory_limit', (string) $target);
+        if (ini_bytes('memory_limit') < $target) {
             return null;
         }
     }
@@ -1507,12 +1534,12 @@ function ffmpeg(): string
     if ($bin !== null) {
         return $bin;
     }
-    $cache = ROOT . '/' . DATA_DIR . '/ffmpeg';
+    $cache = data_root() . '/ffmpeg';
     if (is_file($cache) && filemtime($cache) > time() - 86400) {
         return $bin = trim((string) file_get_contents($cache));
     }
     $bin = run(['ffmpeg', '-version']) ? 'ffmpeg' : '';
-    if (is_dir(ROOT . '/' . DATA_DIR)) {
+    if (is_dir(data_root())) {
         @file_put_contents($cache, $bin);
     }
     return $bin;

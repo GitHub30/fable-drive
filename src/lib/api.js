@@ -120,13 +120,6 @@ export function createClient(proxy) {
     zip: (dir, names) => post(dir, { action: 'zip' }, { items: names, timeout: 0 }),
     unzip: (path, encoding) => post(path, { action: 'unzip', encoding }, { timeout: 0 }),
     read: (path, options) => request('GET', path, { raw: true, timeout: 0, ...options }),
-    write: (path, body, etag) =>
-      request('POST', path, {
-        params: { action: 'upload' },
-        body,
-        headers: { 'Content-Type': 'application/octet-stream', ...(etag ? { 'If-Match': etag } : {}) },
-        timeout: 0,
-      }),
     putThumb: (path, blob) =>
       request('POST', path, { params: { action: 'thumb' }, body: blob, headers: { 'Content-Type': 'application/octet-stream' }, timeout: 60000 }),
   };

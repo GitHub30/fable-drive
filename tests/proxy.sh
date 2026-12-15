@@ -41,6 +41,7 @@ DirectoryIndex index.php
 </FilesMatch>
 php_admin_value post_max_size 8M
 php_admin_value upload_max_filesize 2M
+php_value memory_limit 128M
 <Directory "$1">
   AllowOverride ${3:-None}
   Require all granted
@@ -48,7 +49,7 @@ php_admin_value upload_max_filesize 2M
 CONF
     apache2 -f "$WORK/apache-$2.conf" -DFOREGROUND >>"$WORK/server-$2.log" 2>&1 &
   else
-    (cd "$1" && exec php -d post_max_size=8M -d upload_max_filesize=2M -S "127.0.0.1:$2" >"$WORK/server-$2.log" 2>&1) &
+    (cd "$1" && exec php -d post_max_size=8M -d upload_max_filesize=2M -d memory_limit=128M -S "127.0.0.1:$2" >"$WORK/server-$2.log" 2>&1) &
   fi
   for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$2/" && return; sleep 0.1; done
 }
@@ -222,6 +223,15 @@ check "evil unzip skipped" "$R" '"skipped_count":'
 [ -f "$PUB/evil/ok/fine.txt" ] && [ -f "$PUB/evil/日本語/ファイル.txt" ] && ok || bad "evil.zip good entries missing: $R"
 [ -z "$(find "$WORK" -name 'evil-up.txt' -o -name 'win.txt' -o -name shell.php -o -name 'a.php.jpg' -o -name link | head -1)" ] && [ ! -e "$PUB/evil/ok/.htaccess" ] && ok || bad "evil.zip wrote a dangerous entry: $(find "$WORK" -newer "$WORK/evil.zip" | head -20)"
 check "unzip not zip" "$(code -X POST "$U/docs/hello.txt?action=unzip")" 415
+mkdir -p "$WORK/zmerge" "$PUB/merge" && printf 'from the archive' >"$WORK/zmerge/victim.txt" && printf 'new' >"$WORK/zmerge/other.txt"
+(cd "$WORK/zmerge" && zip -q "$PUB/merge.zip" victim.txt other.txt)
+printf 'original' >"$PUB/merge/victim.txt"
+check "unzip into a folder" "$(curl -s -X POST "$U/merge.zip?action=unzip&to=/merge")" '"extracted":2'
+[ "$(cat "$PUB/merge/victim.txt")" = original ] && [ "$(cat "$PUB/merge/victim (1).txt")" = 'from the archive' ] && ok || bad "unzip replaced an existing file"
+check "unzip conflict=fail skips" "$(curl -s -X POST "$U/merge.zip?action=unzip&to=/merge&conflict=fail")" '"extracted":0,"skipped":["victim.txt","other.txt"]'
+[ "$(cat "$PUB/merge/victim.txt")" = original ] && ok || bad "unzip conflict=fail replaced a file"
+check "unzip conflict=replace" "$(curl -s -X POST "$U/merge.zip?action=unzip&to=/merge&conflict=replace")" '"extracted":2'
+[ "$(cat "$PUB/merge/victim.txt")" = 'from the archive' ] && ok || bad "unzip conflict=replace kept the old file"
 
 echo "resumable upload"
 head -c 20000000 /dev/urandom >"$WORK/big.bin"
@@ -259,18 +269,23 @@ if command -v convert >/dev/null; then
   convert -size 300x200 xc:green "$WORK/t.png"
   R=$(curl -s -T "$WORK/t.jpg" "$U/pics/t.jpg")
   check "image thumb flag" "$R" '"thumb":true'
-  [ -f "$PUB/.fable-drive/thumbs/pics/t.jpg.t.webp" ] && [ -f "$PUB/.fable-drive/thumbs/pics/t.jpg.p.webp" ] && ok || bad "thumb/preview files not created on upload"
+  [ -f "$PUB/.fable-drive/public/thumbs/pics/t.jpg.t.webp" ] && [ -f "$PUB/.fable-drive/public/thumbs/pics/t.jpg.p.webp" ] && ok || bad "thumb/preview files not created on upload"
   check "thumb type" "$(curl -s -I "$U/pics/t.jpg?action=thumb")" 'Content-Type: image/webp'
   check "thumb size" "$(curl -s "$U/pics/t.jpg?action=thumb" | identify -format '%w' - 2>/dev/null)" 320
   check "preview size" "$(curl -s "$U/pics/t.jpg?action=preview" | identify -format '%w' - 2>/dev/null)" 1600
   curl -s -o /dev/null -T "$WORK/t.png" "$U/pics/small.png"
   check "small preview is original" "$(curl -s -I "$U/pics/small.png?action=preview")" 'Content-Type: image/png'
   curl -s -o /dev/null -X POST "$U/pics/t.jpg?action=rename&to=moved.jpg"
-  [ -f "$PUB/.fable-drive/thumbs/pics/moved.jpg.t.webp" ] && [ ! -e "$PUB/.fable-drive/thumbs/pics/t.jpg.t.webp" ] && ok || bad "thumbs did not follow rename"
+  [ -f "$PUB/.fable-drive/public/thumbs/pics/moved.jpg.t.webp" ] && [ ! -e "$PUB/.fable-drive/public/thumbs/pics/t.jpg.t.webp" ] && ok || bad "thumbs did not follow rename"
   curl -s -o /dev/null -X DELETE "$U/pics/moved.jpg"
-  [ ! -e "$PUB/.fable-drive/thumbs/pics/moved.jpg.t.webp" ] && ok || bad "thumbs not removed on delete"
+  [ ! -e "$PUB/.fable-drive/public/thumbs/pics/moved.jpg.t.webp" ] && ok || bad "thumbs not removed on delete"
   cp "$WORK/t.png" "$PUB/pics/lazy.png"
   check "lazy thumb" "$(curl -s -I "$U/pics/lazy.png?action=thumb")" 'Content-Type: image/webp'
+  php -d memory_limit=-1 -r '$i = imagecreatetruecolor(8000, 6000); imagefill($i, 0, 0, 0x336699); imagejpeg($i, $argv[1], 60);' "$WORK/t48.jpg"
+  check "48 MP photo gets a thumbnail (memory_limit 128M)" "$(curl -s -T "$WORK/t48.jpg" "$U/pics/t48.jpg")" '"thumb":true'
+  php -d memory_limit=-1 -r '$i = imagecreate(9000, 9000); imagecolorallocate($i, 1, 2, 3); imagepng($i, $argv[1]);' "$WORK/t81.png"
+  check "81 MP image is not decoded" "$(curl -s -T "$WORK/t81.png" "$U/pics/t81.png")" '"thumb":false'
+  curl -s -o /dev/null -X DELETE "$U/pics/t48.jpg"; curl -s -o /dev/null -X DELETE "$U/pics/t81.png"
   printf 'not an image' >"$WORK/fake.jpg"
   check "fake image" "$(curl -s -T "$WORK/fake.jpg" "$U/pics/fake.jpg")" '"type":"file"'
   check "fake image thumb 404" "$(code "$U/pics/fake.jpg?action=thumb")" 404
@@ -305,6 +320,13 @@ check "script name" "$(curl -s -H "$A" "$P?action=info")" '"script":"app.php"'
 check "x-authorization" "$(code -H "X-$A" "$P/")" 200
 check "upload" "$(curl -s -H "$A" -T "$WORK/hello.txt" "$P/dir/a.txt")" '"path":"/dir/a.txt"'
 [ -f "$PRIV/dir/a.txt" ] && ok || bad "app.php stored the file elsewhere"
+if command -v convert >/dev/null; then
+  curl -s -o /dev/null -H "$A" -T "$WORK/t.png" "$P/dir/secret.png"
+  [ "$(ls "$PRIV/.fable-drive" | grep -c -E '^[0-9a-f]{24}$')" = 1 ] && [ ! -e "$PRIV/.fable-drive/thumbs" ] && [ ! -e "$PRIV/.fable-drive/public" ] && ok || bad "data folder of a protected drive has a guessable name: $(ls -a "$PRIV/.fable-drive")"
+  check "thumbnail of a protected file" "$(curl -s -I -H "$A" "$P/dir/secret.png?action=thumb")" 'Content-Type: image/webp'
+  check "guessing the thumbnail address" "$(code "http://127.0.0.1:$((PORT + 1))/my%20drive/.fable-drive/thumbs/dir/secret.png.t.webp")" 404
+  curl -s -o /dev/null -H "$A" -X DELETE "$P/dir/secret.png"
+fi
 refute "hides app.php" "$(curl -s -H "$A" "$P/")" 'app.php'
 check "path-info parsed" "$(curl -s -H "$A" "$P/a%20b/?action=info")" '"path":"/a b"'
 check "browser → app (unauthorized)" "$(curl -s -D - -o /dev/null -H 'Accept: text/html' "$P/dir/a.txt")" "?proxy=http%3A%2F%2F127.0.0.1%3A$((PORT + 1))%2Fmy%2520drive%2Fapp.php#/dir/a.txt"

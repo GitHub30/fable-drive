@@ -69,32 +69,47 @@ function send(url, body, headers, onProgress, control) {
   });
 }
 
-async function transfer(task, control) {
-  const { file } = task;
+/** Does the server answer at all? (An HTTP error is an answer.) */
+async function reachable(client) {
+  try {
+    await client.info({ timeout: 8000 });
+    return true;
+  } catch (error) {
+    return error.status > 0;
+  }
+}
+
+/**
+ * Send one file, in pieces when it is larger than a piece. Resolves with the file's entry.
+ * job: { proxyId, path, file, conflict, ifMatch, uploadId }
+ */
+async function sendFile(job, control, onProgress = () => {}) {
+  const { file } = job;
   const size = file.size;
-  const uploadId = `${file.name}:${size}:${file.lastModified}`;
   let offset = -1;   // unknown: ask the server
   let failures = 0;
   for (;;) {
-    const proxy = proxyById(task.proxyId);
+    const proxy = proxyById(job.proxyId);
     if (!proxy) throw new ApiError('proxy_removed', 'The proxy was removed');
     const client = createClient(proxy);
     const chunk = chunkSizes.get(proxy.id) || Math.max(MIN_CHUNK, Math.min(proxy.maxChunk || DEFAULT_CHUNK, MAX_CHUNK));
-    const headers = { ...client.auth, 'Content-Type': 'application/octet-stream' };
-    const params = { action: 'upload', conflict: task.conflict };
+    const headers = { ...client.auth, 'Content-Type': 'application/octet-stream', ...(job.ifMatch ? { 'If-Match': job.ifMatch } : {}) };
+    const params = { action: 'upload', conflict: job.conflict || 'replace' };
     try {
       let result;
+      let sent = size;
       if (size <= chunk) {
-        result = await send(client.url(task.path, params), file, headers, (n) => patch(task.id, { loaded: Math.min(n, size) }), control);
+        result = await send(client.url(job.path, params), file, headers, (n) => onProgress(Math.min(n, size)), control);
       } else {
-        if (offset < 0) offset = Math.min(size, (await client.offset(task.path, size, uploadId)).offset || 0);
+        if (offset < 0) offset = Math.min(size, (await client.offset(job.path, size, job.uploadId)).offset || 0);
         const start = offset;
         const end = Math.min(start + chunk, size);
-        patch(task.id, { loaded: start });
+        sent = end - start;
+        onProgress(start);
         result = await send(
-          client.url(task.path, { ...params, id: uploadId }), file.slice(start, end),
+          client.url(job.path, { ...params, id: job.uploadId }), file.slice(start, end),
           { ...headers, 'Content-Range': `bytes ${start}-${end - 1}/${size}` },
-          (n) => patch(task.id, { loaded: Math.min(start + n, size) }), control,
+          (n) => onProgress(Math.min(start + n, size)), control,
         );
       }
       if (control.state) throw new ApiError('aborted', 'Aborted');
@@ -106,9 +121,12 @@ async function transfer(task, control) {
         failures = 0;
       } else if (status === 409 && code === 'offset_mismatch') {
         offset = json.error.offset;
-      } else if (status === 413) {
-        const smaller = Math.max(MIN_CHUNK, Math.floor(Math.min(chunk, size) / 2));
-        if (smaller >= Math.min(chunk, size)) throw new ApiError('too_large', json?.error?.message, 413);
+      } else if (status === 413 || (status === 0 && sent > MIN_CHUNK && navigator.onLine !== false && await reachable(client))) {
+        // The piece itself was refused. A web server in front of PHP (nginx's client_max_body_size, a CDN, a
+        // firewall) answers without CORS headers, which a browser reports as a lost connection. So when the
+        // server still answers other requests, send smaller pieces.
+        const smaller = Math.max(MIN_CHUNK, Math.floor(sent / 2));
+        if (smaller >= sent) throw new ApiError('too_large', json?.error?.message || 'The server refuses uploads of this size', 413);
         chunkSizes.set(proxy.id, smaller);
         offset = -1;
       } else if (status === 0 || status === 502 || status === 503 || status === 504) {
@@ -125,6 +143,17 @@ async function transfer(task, control) {
     }
   }
 }
+
+const transfer = (task, control) => sendFile(
+  { proxyId: task.proxyId, path: task.path, file: task.file, conflict: task.conflict, uploadId: `${task.file.name}:${task.file.size}:${task.file.lastModified}` },
+  control, (loaded) => patch(task.id, { loaded }),
+);
+
+/** Save `blob` as the file at `path` (the editor). `etag`, when given, must still match the stored file. */
+export const writeFile = (proxyId, path, blob, etag = '') => sendFile(
+  { proxyId, path, file: blob, ifMatch: etag, uploadId: `edit:${blob.size}:${Date.now()}` },
+  { xhr: null, state: '' },
+);
 
 async function run(task) {
   const control = { xhr: null, state: '' };

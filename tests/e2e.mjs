@@ -270,6 +270,7 @@ await group('Folders, text files and the editor', async () => {
   check('syntax highlighting follows the extension', (await page.locator('.editor-status').innerText()).includes('JavaScript') && tokens >= 3, `colours: ${tokens}`);
   await page.keyboard.press('Control+s');
   await page.getByText(en['editor.saved'], { exact: true }).waitFor();
+  await page.locator('.viewer-bar button:disabled', { hasText: en['action.save'] }).waitFor();
   check('Ctrl+S saves to the server', (await (await remote('/e2e/hello.js')).text()) === 'const answer = 42; // forty-two');
 
   await page.locator('.cm-content').click();
@@ -293,7 +294,7 @@ await group('Folders, text files and the editor', async () => {
   await changed.waitFor();
   check('a conflicting change is detected', true);
   await changed.getByRole('button', { name: en['editor.overwrite'] }).click();
-  await page.getByText(en['editor.saved'], { exact: true }).waitFor();
+  await page.locator('.viewer-bar button:disabled', { hasText: en['action.save'] }).waitFor();   // saved: nothing left to save
   check('overwriting after the warning works', (await (await remote('/e2e/hello.js')).text()).endsWith('let more = true;'));
   await page.goBack();
   await page.locator('.modal-full').waitFor({ state: 'detached' });
@@ -314,6 +315,26 @@ await group('Uploads', async () => {
   const stored = Buffer.from(await (await remote('/e2e/big.bin')).arrayBuffer());
   check('a 21 MB file arrives intact (beyond post_max_size)', createHash('sha256').update(stored).digest('hex') === createHash('sha256').update(big).digest('hex'), `${stored.length} bytes`);
   check('it was sent in resumable pieces', ranged.length >= 3 && ranged.every((range) => /^bytes \d+-\d+\/22020096$/.test(range)), ranged.join(', '));
+
+  // A web server in front of PHP (nginx: client_max_body_size) refuses large requests without CORS headers,
+  // which the browser reports as a failed connection. The app must find a size that passes.
+  const limit = 1024 * 1024;
+  const pieces = [];
+  const isUpload = (url) => url.href.startsWith(PROXY) && url.searchParams.get('action') === 'upload';
+  await page.route(isUpload, (route) => {
+    const range = /bytes (\d+)-(\d+)\//.exec(route.request().headers()['content-range'] || '');
+    const length = range ? Number(range[2]) - Number(range[1]) + 1 : 0;
+    if (route.request().method() !== 'POST' || !range) return route.continue();
+    pieces.push(length);
+    return length > limit ? route.fulfill({ status: 413, contentType: 'text/html', body: '<h1>413 Request Entity Too Large</h1>' }) : route.continue();
+  });
+  const limited = randomBytes(9 * 1024 * 1024 + 123);
+  await page.locator('#pick-files').setInputFiles({ name: 'limited.bin', mimeType: 'application/octet-stream', buffer: limited });
+  await item(page, 'limited.bin').waitFor({ timeout: 120000 });
+  await page.unroute(isUpload);
+  const arrived = Buffer.from(await (await remote('/e2e/limited.bin')).arrayBuffer());
+  check('uploads adapt to a web server that refuses large requests', arrived.equals(limited) && pieces.some((n) => n > limit) && pieces.filter((n) => n <= limit).length >= 9,
+    `${arrived.length} bytes, pieces: ${pieces.slice(0, 8).join(', ')}`);
 
   await page.locator('#pick-files').setInputFiles({ name: 'picture.jpg', mimeType: 'image/jpeg', buffer: readFileSync(join(work, 'open/photos/photo.jpg')) });
   await item(page, 'picture.jpg').waitFor();
