@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   client, closeViewer, copyLink, downloadEntries, errorText, loadListing, mayLeave, openDialog, openFile, setLeaveGuard, toast, toastError,
 } from '../lib/actions.js';
@@ -170,10 +170,11 @@ function TextView({ entry, path, onReady }) {
     };
   }, [path]);
 
-  // Unsaved text is protected against Back, closing the viewer and closing the tab.
-  useEffect(() => {
+  // Unsaved text is protected against Back, closing the viewer and closing the tab. (A layout effect, so that
+  // the guard is gone in the same instant in which the screen shows the text as saved.)
+  useLayoutEffect(() => {
     if (!dirty) return undefined;
-    setLeaveGuard(() => openDialog('confirm', { title: t('editor.discardTitle'), message: t('editor.discardText'), confirm: t('editor.discard'), danger: true }));
+    setLeaveGuard(() => !dirtyRef.current || openDialog('confirm', { title: t('editor.discardTitle'), message: t('editor.discardText'), confirm: t('editor.discard'), danger: true }));
     const warn = (event) => event.preventDefault();
     addEventListener('beforeunload', warn);
     return () => {
