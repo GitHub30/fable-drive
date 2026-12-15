@@ -94,7 +94,7 @@ const ssr = await import(pathToFileURL(ssrFile).href + '?' + Date.now());
 const { LANGS, HTML_LANG, FAQ_KEYS, FEATURE_KEYS } = ssr;
 
 // Runs before anything is painted: applies the saved theme, and hides the pre-rendered page when the app will draw
-// something else (a drive is set up, or the visitor's language differs from the page's).
+// something else (a drive is set up or arrives with ?proxy=, or the visitor's language differs from the page's).
 const boot = (await transform(`(function () {
   var d = document.documentElement;
   try {
@@ -109,7 +109,20 @@ const boot = (await transform(`(function () {
         if (all.indexOf(code) >= 0) lang = code;
       }
     }
-    if ((lang || 'en') !== d.getAttribute('data-lang') || (p.list && p.list.length)) d.className = 'boot';
+    var list = p.list || [], drive = list.length || /[?&]proxy=/.test(location.search);
+    if ((lang || 'en') !== d.getAttribute('data-lang') || drive) d.className = 'boot';
+    // Open the connections to the drive's server while the app itself is still loading.
+    for (var j = 0; j < list.length; j++) {
+      if (list[j].id === p.active && /^https?:\\/\\//.test(list[j].url)) {
+        for (var k = 0; k < 2; k++) {
+          var link = document.createElement('link');
+          link.rel = 'preconnect';
+          link.href = new URL(list[j].url).origin;
+          if (k) link.crossOrigin = 'anonymous';
+          document.head.appendChild(link);
+        }
+      }
+    }
   } catch (e) {}
 })();`, { minify: true, target: 'es2015' })).code.trim();
 
