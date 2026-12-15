@@ -56,7 +56,7 @@ export function Landing() {
           <p class="lead">{t('landing.lead')}</p>
           <div class="btn-row">
             <button type="button" class="btn primary lg" onClick={setup}><Zap size={20} aria-hidden="true" />{t('landing.cta')}</button>
-            <a class="btn lg" href={PROXY_DOWNLOAD} download={PROXY_FILE}><Download size={20} aria-hidden="true" />{t('setup.download')}</a>
+            <a class="btn lg" href={PROXY_DOWNLOAD} download={PROXY_FILE}><Download size={20} aria-hidden="true" />{t('setup.download', { name: PROXY_FILE })}</a>
           </div>
           <p class="hero-note">{t('landing.note')}</p>
         </div>

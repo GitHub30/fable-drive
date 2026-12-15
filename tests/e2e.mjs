@@ -154,7 +154,7 @@ await group('First visit: the set-up dialog', async () => {
   const dialog = page.getByRole('dialog', { name: en['setup.welcome'] });
   await dialog.waitFor();
   check('the dialog opens by itself', true);
-  const link = dialog.getByRole('link', { name: en['setup.download'] });
+  const link = dialog.getByRole('link', { name: en['setup.download'].replace('{name}', 'index.php') });
   check('download button links to index.php', (await link.getAttribute('href')) === APP + 'index.php' && (await link.getAttribute('download')) === 'index.php');
   const copyCode = dialog.getByRole('button', { name: en['setup.copyCode'] });
   await copyCode.click();
@@ -163,8 +163,22 @@ await group('First visit: the set-up dialog', async () => {
   await dialog.getByRole('button', { name: en['setup.copyCommand'], exact: true }).click();
   check('the wget command is copied', (await clipboard(page)) === `wget ${APP}index.php`, await clipboard(page));
 
-  await dialog.locator('summary').click();
-  await dialog.getByRole('button', { name: en['setup.generate'] }).click();
+  await dialog.getByText(en['setup.renameOptional']).click();
+  await dialog.getByLabel(en['setup.fileName'], { exact: true }).fill('app.php');
+  const renamed = dialog.getByRole('link', { name: 'Download app.php' });
+  check('another file name is used for the download and wget', (await renamed.getAttribute('download')) === 'app.php'
+    && (await dialog.getByLabel(en['setup.wget']).inputValue()) === `wget -O app.php ${APP}index.php`, await dialog.getByLabel(en['setup.wget']).inputValue());
+  await dialog.getByLabel(en['setup.fileName'], { exact: true }).fill('bad name.txt');
+  check('a name that is not a PHP file is refused', (await dialog.getByText(en['setup.fileNameInvalid']).count()) === 1
+    && (await dialog.getByLabel(en['setup.wget']).inputValue()) === `wget ${APP}index.php`);
+  await dialog.getByRole('button', { name: en['setup.generateName'] }).click();
+  const random = await dialog.getByLabel(en['setup.fileName'], { exact: true }).inputValue();
+  check('a random file name can be generated', /^[a-z][a-z0-9]{11}\.php$/.test(random)
+    && (await dialog.getByLabel(en['setup.wget']).inputValue()) === `wget -O ${random} ${APP}index.php`, random);
+  await dialog.getByLabel(en['setup.fileName'], { exact: true }).fill('index.php');
+
+  await dialog.locator('summary').first().click();
+  await dialog.getByRole('button', { name: en['setup.generate'], exact: true }).click();
   const token = await dialog.getByLabel(en['setup.token'], { exact: true }).inputValue();
   const command = await dialog.getByLabel(en['setup.wget']).inputValue();
   check('a token can be generated', /^[A-Za-z0-9._~+-]{20,}$/.test(token), token);

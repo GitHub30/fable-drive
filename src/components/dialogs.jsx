@@ -12,6 +12,12 @@ import { ArrowUp, ChevronRight, Copy, Download, Folder, HardDrive, KeyRound, Kin
 import { CopyField, Modal, Spinner } from './ui.jsx';
 
 const TOKEN_RULE = /^[A-Za-z0-9._~+-]{1,128}$/;
+/** A name nobody can guess, e.g. "k3v9x2ap7mq4.php". */
+function randomFileName() {
+  const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  return [...crypto.getRandomValues(new Uint8Array(12))].map((n, i) => letters[n % (i ? 36 : 26)]).join('') + '.php';
+}
+const FILE_RULE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,59}\.php$/;
 
 function randomToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -39,6 +45,7 @@ function SetupDialog({ id, inert }) {
   const first = useStore(proxies, (s) => s.list.length === 0);
   const [source, setSource] = useState('');
   const [fileToken, setFileToken] = useState('');
+  const [fileName, setFileName] = useState(PROXY_FILE);
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,9 +57,11 @@ function SetupDialog({ id, inert }) {
   }, []);
 
   const tokenOk = fileToken === '' || TOKEN_RULE.test(fileToken);
+  const nameOk = fileName === '' || FILE_RULE.test(fileName);
+  const name = fileName && nameOk ? fileName : PROXY_FILE;
   const command = fileToken && tokenOk
-    ? `wget -qO- ${PROXY_DOWNLOAD} | sed "s/^const TOKEN = '';/const TOKEN = '${fileToken}';/" > ${PROXY_FILE}`
-    : `wget ${PROXY_DOWNLOAD}`;
+    ? `wget -qO- ${PROXY_DOWNLOAD} | sed "s/^const TOKEN = '';/const TOKEN = '${fileToken}';/" > ${name}`
+    : name === PROXY_FILE ? `wget ${PROXY_DOWNLOAD}` : `wget -O ${name} ${PROXY_DOWNLOAD}`;
   const copied = async (text, message) => toast((await copyText(text)) ? message : t('err.clipboard'), { type: 'success' });
   const changeFileToken = (value) => {
     if (token === fileToken) setToken(value);
@@ -61,7 +70,7 @@ function SetupDialog({ id, inert }) {
   const download = (event) => {
     if (!source || !tokenOk) return;   // falls back to the plain link
     event.preventDefault();
-    downloadBlob(new Blob([withToken(source, fileToken)], { type: 'application/octet-stream' }), PROXY_FILE);
+    downloadBlob(new Blob([withToken(source, fileToken)], { type: 'application/octet-stream' }), name);
   };
   const submit = async (event) => {
     event.preventDefault();
@@ -86,7 +95,7 @@ function SetupDialog({ id, inert }) {
           <h3>{t('setup.step1')}</h3>
           <p>{t('setup.step1Text')}</p>
           <div class="btn-row">
-            <a class="btn primary" href={PROXY_DOWNLOAD} download={PROXY_FILE} onClick={download}><Download size={18} aria-hidden="true" />{t('setup.download')}</a>
+            <a class="btn primary" href={PROXY_DOWNLOAD} download={name} onClick={download}><Download size={18} aria-hidden="true" />{t('setup.download', { name })}</a>
             <button type="button" class="btn" disabled={!source || !tokenOk} onClick={() => copied(withToken(source, fileToken), t('setup.codeCopied'))}>
               <Copy size={18} aria-hidden="true" />{t('setup.copyCode')}
             </button>
@@ -103,6 +112,16 @@ function SetupDialog({ id, inert }) {
             </div>
             {!tokenOk && <p class="field-error" role="alert">{t('setup.tokenInvalid')}</p>}
           </details>
+          <details class="setup-more">
+            <summary><Pencil size={16} aria-hidden="true" />{t('setup.renameOptional')}</summary>
+            <p>{t('setup.renameText')}</p>
+            <div class="copy-field">
+              <input class="mono" type="text" value={fileName} placeholder={PROXY_FILE} aria-label={t('setup.fileName')} aria-invalid={!nameOk}
+                autocomplete="off" autocapitalize="off" spellcheck={false} maxLength={64} onInput={(event) => setFileName(event.currentTarget.value.trim())} />
+              <button type="button" class="btn" aria-label={t('setup.generateName')} title={t('setup.generateName')} onClick={() => setFileName(randomFileName())}>{t('setup.generate')}</button>
+            </div>
+            {!nameOk && <p class="field-error" role="alert">{t('setup.fileNameInvalid')}</p>}
+          </details>
         </li>
         <li>
           <h3>{t('setup.step2')}</h3>
@@ -113,7 +132,7 @@ function SetupDialog({ id, inert }) {
           <form class="form" onSubmit={submit}>
             <label class="field">
               <span class="field-label">{t('setup.url')}</span>
-              <input type="url" inputmode="url" required value={url} placeholder="https://example.com/drive/index.php" autocomplete="url" spellcheck={false}
+              <input type="url" inputmode="url" required value={url} placeholder={`https://example.com/drive/${name}`} autocomplete="url" spellcheck={false}
                 onInput={(event) => setUrl(event.currentTarget.value)} />
             </label>
             <label class="field">

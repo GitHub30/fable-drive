@@ -20,7 +20,8 @@ export function Modal({ title, onClose, children, footer, size = 'md', inert = f
   const ref = useRef(null);
   const [id] = useState(() => 'modal-' + ++modalIds);
 
-  useEffect(() => {
+  // Before the first paint: text typed straight away must not race with the initial selection.
+  useLayoutEffect(() => {
     const previous = document.activeElement;
     const node = ref.current;
     const target = focus === 'self' ? node : node.querySelector('[data-autofocus]') || focusables(node.querySelector('.modal-body') || node)[0] || node;
