@@ -313,6 +313,8 @@ export default {
   'commands.tool': '도구',
   'api.list': '폴더 목록(JSON)',
   'api.upload': '파일 업로드(폴더 자동 생성)',
+  'api.form': '폼으로 업로드(작은 파일용)',
+  'api.formMany': '폼으로 여러 파일 업로드',
   'api.download': '파일 다운로드',
   'api.mkdir': '폴더 만들기',
   'api.rename': '이름 바꾸기 또는 이동',

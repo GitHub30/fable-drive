@@ -313,6 +313,8 @@ export default {
   'commands.tool': '工具',
   'api.list': '列出文件夹（JSON）',
   'api.upload': '上传文件（自动创建文件夹）',
+  'api.form': '以表单上传（适合小文件）',
+  'api.formMany': '以表单上传多个文件',
   'api.download': '下载文件',
   'api.mkdir': '创建文件夹',
   'api.rename': '重命名或移动',

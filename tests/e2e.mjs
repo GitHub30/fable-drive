@@ -458,6 +458,13 @@ await group('Commands dialog', async () => {
   const made = await dialog.getByLabel(en['api.mkdir']).inputValue();
   spawnSync('bash', ['-c', made.replace('/docs?', '/from-command?')]);
   check('the mkdir command works as shown', (await remote('/photos/from-command/')).status === 200, made);
+  const formDir = mkdtempSync(join(tmpdir(), 'fd-form-'));
+  for (const name of ['photo.jpg', 'a.jpg', 'b.jpg']) writeFileSync(join(formDir, name), 'form ' + name);
+  for (const key of ['api.form', 'api.formMany']) spawnSync('bash', ['-c', (await dialog.getByLabel(en[key], { exact: true }).inputValue()).replace('/photos/"', '/photos/forms/"')], { cwd: formDir });
+  const sent = await Promise.all(['photo.jpg', 'a.jpg', 'b.jpg'].map(async (name) => (await remote('/photos/forms/' + name)).text()));
+  check('the form upload commands work as shown', sent.join() === 'form photo.jpg,form a.jpg,form b.jpg', sent.join());
+  rmSync(formDir, { recursive: true });
+  await remote('/photos/forms', { method: 'DELETE' });
   await dialog.locator('li', { hasText: en['api.download'] }).getByRole('button').click();
   check('a command is copied', (await clipboard(page)) === `curl -O "${PROXY.replace('index.php', 'photos/photo.jpg')}"`, await clipboard(page));
   await page.keyboard.press('Escape');

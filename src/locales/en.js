@@ -319,6 +319,8 @@ export default {
   'commands.tool': 'Tool',
   'api.list': 'List a folder (JSON)',
   'api.upload': 'Upload a file (folders are created)',
+  'api.form': 'Upload as a form (small files)',
+  'api.formMany': 'Upload several files as a form',
   'api.download': 'Download a file',
   'api.mkdir': 'Create a folder',
   'api.rename': 'Rename or move',

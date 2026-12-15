@@ -313,6 +313,8 @@ export default {
   'commands.tool': 'Công cụ',
   'api.list': 'Liệt kê thư mục (JSON)',
   'api.upload': 'Tải tệp lên (tự tạo thư mục)',
+  'api.form': 'Tải lên bằng biểu mẫu (tệp nhỏ)',
+  'api.formMany': 'Tải nhiều tệp lên bằng biểu mẫu',
   'api.download': 'Tải tệp xuống',
   'api.mkdir': 'Tạo thư mục',
   'api.rename': 'Đổi tên hoặc di chuyển',
