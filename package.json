@@ -1,0 +1,32 @@
+{
+  "name": "fable-drive",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A Google Drive-like file manager for your own server: a static PWA plus a single-file PHP proxy.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs && bash tests/proxy.sh",
+    "test:e2e": "node tests/e2e.mjs",
+    "lighthouse": "node scripts/lighthouse.mjs"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
+    "codemirror": "^6.0.2",
+    "esbuild": "^0.28.2",
+    "flag-icons": "^7.8.0",
+    "lighthouse": "^13.8.0",
+    "lucide-preact": "^1.92.0",
+    "pdfjs-dist": "^6.5.438",
+    "preact": "^11.3.0",
+    "preact-render-to-string": "^6.8.4"
+  }
+}
