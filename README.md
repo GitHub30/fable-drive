@@ -121,9 +121,8 @@ What you should know:
   ```apache
   # Apache: a .htaccess next to index.php (use your file's name if you renamed it).
   # Create it on the server itself; the proxy neither shows nor changes it.
-  <FilesMatch "^(?!index\.php$)">
-    Require all denied
-  </FilesMatch>
+  RewriteEngine On
+  RewriteRule ^(?!index\.php(/|$)). - [F]
   ```
 
   With nginx, let only `index.php` through in that folder's `location` block and `return 403` for everything else.

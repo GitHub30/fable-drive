@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end tests for the proxy (index.php) using the PHP built-in server and curl.
 #   bash tests/proxy.sh
+#   SERVER=apache bash tests/proxy.sh     the same on Apache + mod_php (run as a non-root user, e.g. www-data)
 set -u
 cd "$(dirname "$0")/.."
 SRC="$PWD/index.php"
@@ -16,8 +17,39 @@ bad() { FAIL=$((FAIL + 1)); echo "  ✗ $1"; }
 check() { case "$2" in *"$3"*) ok ;; *) bad "$1 — expected [$3], got [${2:0:300}]" ;; esac; }
 refute() { case "$2" in *"$3"*) bad "$1 — did not expect [$3] in [${2:0:300}]" ;; *) ok ;; esac; }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
-serve() { # dir port
-  (cd "$1" && exec php -d post_max_size=8M -d upload_max_filesize=2M -S "127.0.0.1:$2" >"$WORK/server-$2.log" 2>&1) &
+serve() { # dir port [AllowOverride]
+  if [ "${SERVER:-php}" = apache ]; then
+    local mods=/usr/lib/apache2/modules
+    cat >"$WORK/apache-$2.conf" <<CONF
+ServerRoot "$WORK"
+ServerName localhost
+PidFile "$WORK/apache-$2.pid"
+Mutex file:$WORK default
+Listen 127.0.0.1:$2
+LoadModule mpm_prefork_module $mods/mod_mpm_prefork.so
+LoadModule authz_core_module $mods/mod_authz_core.so
+LoadModule dir_module $mods/mod_dir.so
+LoadModule mime_module $mods/mod_mime.so
+LoadModule rewrite_module $mods/mod_rewrite.so
+LoadModule php_module $(ls $mods/libphp*.so | head -1)
+TypesConfig /etc/mime.types
+ErrorLog "$WORK/server-$2.log"
+DocumentRoot "$1"
+DirectoryIndex index.php
+<FilesMatch "\.php$">
+  SetHandler application/x-httpd-php
+</FilesMatch>
+php_admin_value post_max_size 8M
+php_admin_value upload_max_filesize 2M
+<Directory "$1">
+  AllowOverride ${3:-None}
+  Require all granted
+</Directory>
+CONF
+    apache2 -f "$WORK/apache-$2.conf" -DFOREGROUND >>"$WORK/server-$2.log" 2>&1 &
+  else
+    (cd "$1" && exec php -d post_max_size=8M -d upload_max_filesize=2M -S "127.0.0.1:$2" >"$WORK/server-$2.log" 2>&1) &
+  fi
   for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$2/" && return; sleep 0.1; done
 }
 
@@ -127,7 +159,7 @@ for p in '../outside.txt' '..%2Foutside.txt' 'docs/../../outside.txt' '%2e%2e/ou
   curl -s -o /dev/null --path-as-is -X POST "$U/docs?action=zip&to=/$p.zip"
 done
 [ "$(cat "$WORK/outside.txt")" = S3CR3T-MARKER ] && ok || bad "file outside the root was changed"
-[ "$(ls "$WORK" | grep -c -v -e public -e private -e outside.txt -e hello.txt -e x.html -e server -e '^big' -e '^part' -e '^t\.' -e evil -e '^z')" = 0 ] && ok || bad "something was written outside the root: $(ls "$WORK")"
+[ "$(ls "$WORK" | grep -c -v -e public -e private -e outside.txt -e hello.txt -e x.html -e server -e '^apache-' -e '^big' -e '^part' -e '^t\.' -e evil -e '^z')" = 0 ] && ok || bad "something was written outside the root: $(ls "$WORK")"
 ln -s "$WORK/outside.txt" "$PUB/link.txt"
 ln -s "$WORK" "$PUB/linkdir"
 refute "symlink hidden" "$(curl -s "$U/")" 'link'
@@ -291,6 +323,29 @@ check "signed zip" "$(code "$P/dir?action=download&$(sign /dir download 60)")" 2
 check "signed items" "$(code "$P/dir?action=download&items[]=a.txt&$(sign /dir download 60 a.txt)")" 200
 check "signed items tampered" "$(code "$P/?action=download&items[]=dir&$(sign / download 60 a.txt)")" 401
 check "signed php" "$(code "$P/app.php?$(sign /app.php '' 60)")" 403
+
+# ── Apache only: the folder itself is served too, unless the .htaccess from the README switches that off ──
+if [ "${SERVER:-php}" = apache ]; then
+  echo "apache: direct access"
+  check "direct access works without the token (documented)" "$(curl -s "http://127.0.0.1:$((PORT + 1))/my%20drive/dir/a.txt")" 'hello world'
+  GUARD="$WORK/guard"; mkdir -p "$GUARD"
+  sed "s/^const TOKEN = '';/const TOKEN = 's3cret-Token';/" "$SRC" >"$GUARD/index.php"
+  printf '%s\n' 'RewriteEngine On' 'RewriteRule ^(?!index\.php(/|$)). - [F]' >"$GUARD/.htaccess"
+  serve "$GUARD" "$((PORT + 2))" All
+  G="http://127.0.0.1:$((PORT + 2))/index.php"
+  check "guarded upload" "$(curl -s -H "$A" -T "$WORK/hello.txt" "$G/dir/a.txt")" '"path":"/dir/a.txt"'
+  check "guarded read through the proxy" "$(curl -s -H "$A" "$G/dir/a.txt")" 'hello world'
+  check "guarded: no token, no file" "$(code "$G/dir/a.txt")" 401
+  check "guarded: direct access is refused" "$(code "http://127.0.0.1:$((PORT + 2))/dir/a.txt")" 403
+  check "guarded: direct access to a folder is refused" "$(code "http://127.0.0.1:$((PORT + 2))/dir/")" 403
+  check "guarded: look-alike names are refused" "$(code "http://127.0.0.1:$((PORT + 2))/index.phpx")" 403
+  check "guarded: ?path= works" "$(curl -s -H "$A" "http://127.0.0.1:$((PORT + 2))/?path=/dir/a.txt")" 'hello world'
+  check "guarded: folder address still reaches the proxy" "$(code -H "$A" "http://127.0.0.1:$((PORT + 2))/?action=info")" 200
+  refute "guarded: .htaccess is not listed" "$(curl -s -H "$A" "$G/")" 'htaccess'
+  check "guarded: .htaccess cannot be replaced" "$(code -H "$A" -T "$WORK/hello.txt" "$G/.htaccess")" 403
+  check "guarded: .htaccess cannot be deleted" "$(code -H "$A" -X DELETE "$G/.htaccess")" 403
+  [ -f "$GUARD/.htaccess" ] && ok || bad ".htaccess disappeared"
+fi
 
 echo
 echo "passed: $PASS  failed: $FAIL"
