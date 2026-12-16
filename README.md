@@ -110,7 +110,8 @@ What the proxy does:
 - Refuses names that a web server could execute or obey — `.php`, `.phtml`, `.phar`, `.cgi`, `.exe`, `.htaccess`,
   `.user.ini`, `web.config`, … — for upload, rename, new file and extraction alike, including tricks such as `x.php.jpg`
 - Serves files with `X-Content-Type-Options: nosniff` and a sandboxing `Content-Security-Policy`, so an uploaded HTML
-  or SVG file cannot run scripts against the proxy's origin
+  or SVG file opened through the proxy (`index.php/…`) cannot run scripts. This does not cover a file's own address:
+  opened there, HTML and SVG run their scripts on the web server's origin (see below)
 - Compares tokens in constant time and never puts them in URLs
 
 What you should know:
@@ -120,6 +121,8 @@ What you should know:
 - **The token protects the proxy, not the files' own addresses.** Links copied in the app are direct addresses of
   the files on your web server, and anyone who has such a link can open it — that is what makes them fast and
   seekable. The token guards listing, uploading, changing and deleting.
+- **An uploaded HTML or SVG file opened at its own address runs as a page of that site.** Names like `.php` are
+  refused, HTML is not. Mind this on a drive without a token, or on a domain shared with other services.
 - On Apache and LiteSpeed the proxy adds CORS headers for those direct addresses to `.htaccess` (created or
   appended once, inside `<IfModule mod_headers.c>`, for everything except PHP scripts, which send their own). If you
   add CORS headers in the server configuration yourself, leave `.php` out as well: the same header sent twice is

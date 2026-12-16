@@ -102,7 +102,8 @@ https://example.com/drive/index.php/photos/cat.jpg?expires=1767225600&signature=
 - サーバーが実行・解釈しうる名前（`.php` `.phtml` `.phar` `.cgi` `.exe` `.htaccess` `.user.ini` `web.config` など、
   `x.php.jpg` のような形も含む）を、アップロード・名前変更・新規作成・解凍のいずれでも拒否します
 - ファイルは `X-Content-Type-Options: nosniff` とサンドボックス用の `Content-Security-Policy` を付けて返すため、
-  アップロードされた HTML や SVG がプロキシのオリジンでスクリプトを実行することはありません
+  プロキシ経由（`index.php/…`）で開いた HTML や SVG はスクリプトを実行しません。ファイルの直接アドレスにはこれが
+  効かないため、そちらで開いた HTML / SVG は Web サーバーのオリジンでスクリプトを実行します（下記参照）
 - トークンは定数時間で比較し、URL には載せません
 
 知っておくべきこと:
@@ -111,6 +112,8 @@ https://example.com/drive/index.php/photos/cat.jpg?expires=1767225600&signature=
   あなたが開いた任意の Web ページから、LAN 内や `localhost` のトークンなしプロキシに到達できます。トークンを設定してください。
 - **トークンが守るのはプロキシであり、ファイル自身のアドレスではありません。** アプリでコピーしたリンクは Web サーバー上の
   ファイルの直接アドレスで、リンクを知っている人は開けます。トークンは一覧・アップロード・変更・削除を保護します。
+- **アップロードされた HTML / SVG は、直接アドレスで開くとそのサイトのページとして動きます。** `.php` などは拒否しますが
+  HTML は通します。トークンなしのドライブや、他のサービスと同じドメインに置く場合は注意してください。
 - Apache / LiteSpeed では、直接アドレス用の CORS ヘッダーをプロキシが `.htaccess` に自動で作成または追記します
   （1 回だけ、`<IfModule mod_headers.c>` 内、PHP スクリプトは対象外）。サーバー設定で CORS ヘッダーを自分で追加する場合も
   `.php` は除外してください（同じヘッダーが 2 重になるとブラウザが拒否します）。nginx では同じ `Access-Control-Allow-*` ヘッダーを手動で設定してください
